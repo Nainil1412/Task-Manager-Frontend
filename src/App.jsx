@@ -140,7 +140,7 @@ export default function App() {
       </header>
       <main>
         <section className="intro" aria-labelledby="page-title">
-          <p className="eyebrow">YOUR SPACE TO GET THINGS DONE</p>
+          <p className="eyebrow">OBJECTIVE</p>
           <h1 id="page-title">Make room for <span>progress.</span></h1>
           <p className="intro-copy">Capture your to-dos, find your focus, and take it one task at a time.</p>
         </section>
