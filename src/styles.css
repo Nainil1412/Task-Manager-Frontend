@@ -742,3 +742,86 @@ input:focus,select:focus {
   }
 }
 
+
+.status-field {
+  position: relative;
+}
+
+.status-select {
+  width: 100%;
+  min-height: 45px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 13px;
+  border: 1px solid #dfe4da;
+  border-radius: 7px;
+  background: #fbfcf9;
+  color: #354534;
+  font-size: 12px;
+  text-align: left;
+}
+
+.status-select[aria-expanded="true"] {
+  border-color: #8da47d;
+}
+
+.status-select svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform .16s;
+}
+
+.status-select[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.status-options {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 145px;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border: 1px solid #dfe4da;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 8px 24px #26382f1a;
+}
+
+.status-options [role="option"] {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px;
+  border-radius: 5px;
+  color: #354534;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.status-options .highlighted {
+  background: #e9efe1;
+  color: #425d35;
+}
+
+.status-options [aria-selected="true"] {
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .status-select {
+    font-size: 16px;
+  }
+  .status-options [role="option"] {
+    min-height: 44px;
+    font-size: 14px;
+  }
+}

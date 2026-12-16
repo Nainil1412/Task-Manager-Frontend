@@ -1,3 +1,4 @@
+import StatusSelect from './StatusSelect.jsx';
 import { useEffect, useRef, useState } from 'react';
 
 const FILTERS = ['All', 'Pending', 'Completed'];
@@ -152,7 +153,7 @@ export default function App() {
           <div className="workspace-heading"><div><p className="eyebrow">ONE STEP AT A TIME</p><h2 id="tasks-title">Your tasks</h2></div><span className="workspace-marker" aria-hidden="true">↗</span></div>
           <form className="add-form" onSubmit={addTask} aria-label="Add a task">
             <div className="name-field"><label htmlFor="task-name">Task name</label><input ref={nameInput} id="task-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="What needs to get done?" maxLength={200} required disabled={adding || loading} autoComplete="off" /></div>
-            <div className="status-field"><label htmlFor="task-status">Status</label><select id="task-status" value={status} onChange={(event) => setStatus(event.target.value)} disabled={adding || loading}><option>Pending</option><option>Completed</option></select></div>
+            <StatusSelect value={status} onChange={setStatus} disabled={adding || loading} />
             <button className="add-button" type="submit" disabled={adding || loading}><span aria-hidden="true">＋</span>{adding ? 'Adding…' : 'Add task'}</button>
           </form>
           {error && <div className="error-message" role="alert"><span>{error}</span>{!loading && <button type="button" onClick={() => setReload((value) => value + 1)} disabled={adding || busyIds.size > 0}>Reload tasks</button>}</div>}

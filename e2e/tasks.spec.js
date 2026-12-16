@@ -14,7 +14,8 @@ test('add, filter, toggle, reload, and delete tasks through the real API', async
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByText('Prepare submission', { exact: true })).toBeVisible();
   await page.getByLabel('Task name').fill('Review requirements');
-  await page.getByLabel('Status', { exact: true }).selectOption('Completed');
+  await page.getByRole('combobox', { name: 'Status' }).click();
+  await page.getByRole('option', { name: 'Completed' }).click();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByText('Review requirements', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Pending/ }).click();

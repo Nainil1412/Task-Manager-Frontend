@@ -59,7 +59,8 @@ describe('task interactions', () => {
     const user = userEvent.setup();
     await ready();
     await user.type(screen.getByLabelText('Task name'), '  New task  ');
-    await user.selectOptions(screen.getByLabelText('Status'), 'Completed');
+    await user.click(screen.getByRole('combobox', { name: 'Status' }));
+    await user.click(screen.getByRole('option', { name: 'Completed' }));
     await user.click(screen.getByRole('button', { name: 'Add task' }));
     expect(await screen.findByText('New task')).toBeInTheDocument();
     expect(screen.getByLabelText('Task name')).toHaveValue('');
