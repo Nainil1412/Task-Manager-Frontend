@@ -136,11 +136,9 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <a className="brand" href="/" aria-label="Task Manager home"><span className="brand-icon" aria-hidden="true">✓</span>task manager<span className="brand-dot">.</span></a>
-        <span className="topbar-note"><strong>Objective:</strong> Build a simple Task Manager application with basic CRUD operations and filtering functionality.</span>
       </header>
       <main>
         <section className="intro" aria-labelledby="page-title">
-          <p className="eyebrow">OBJECTIVE</p>
           <h1 id="page-title">Make room for <span>progress.</span></h1>
           <p className="intro-copy">Capture your to-dos, find your focus, and take it one task at a time.</p>
         </section>
