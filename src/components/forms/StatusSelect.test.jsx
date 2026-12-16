@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import StatusSelect from './StatusSelect.jsx';
 
@@ -59,4 +59,15 @@ describe('status dropdown', () => {
     expect(screen.getByRole('combobox')).toBeDisabled();
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
+});
+
+
+it('keeps the menu open and usable when the viewport scrolls', async () => {
+  const user = userEvent.setup();
+  render(<Example />);
+  await user.click(screen.getByRole('combobox'));
+  fireEvent.scroll(window);
+  expect(screen.getByRole('listbox')).toBeInTheDocument();
+  await user.click(screen.getByRole('option', { name: 'Completed' }));
+  expect(screen.getByRole('combobox')).toHaveTextContent('Completed');
 });

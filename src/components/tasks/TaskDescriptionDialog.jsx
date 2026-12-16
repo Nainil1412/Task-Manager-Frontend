@@ -1,13 +1,29 @@
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { request } from '../../services/api.js';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
 
 export default function TaskDescriptionDialog({ task, onClose, returnFocusRef }) {
   const dialog = useRef(null);
   const titleId = useId();
-  const html = useMemo(() => DOMPurify.sanitize(task.descriptionHtml || '', {
+  const [fullTask, setFullTask] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    request('/' + encodeURIComponent(task.id), { signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted) setFullTask(data); })
+      .catch((failure) => { if (!controller.signal.aborted) setError(failure.message || 'Could not load task details.'); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [task.id, revision]);
+  const html = useMemo(() => DOMPurify.sanitize(fullTask?.descriptionHtml || '', {
     ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'u', 's', 'ul', 'ol', 'li'],
     ALLOWED_ATTR: [],
-  }), [task.descriptionHtml]);
+  }), [fullTask?.descriptionHtml]);
 
   useEffect(() => {
     const element = dialog.current;
@@ -40,7 +56,7 @@ export default function TaskDescriptionDialog({ task, onClose, returnFocusRef })
       </header>
       <div className="task-dialog-meta"><span className={`status-badge ${task.status.toLowerCase()}`}>{task.status}</span></div>
       <section className="task-dialog-body" aria-label="Full task description" tabIndex={0}>
-        {html ? <div className="rich-description" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="plain-description">{task.description}</p>}
+        {loading ? <p role="status">Loading task details…</p> : error ? <div role="alert" className="task-details-error"><p>{error}</p><button type="button" className="details-retry" onClick={() => setRevision((value) => value + 1)}>Retry task details</button></div> : html ? <div className="rich-description" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="plain-description">{fullTask?.description || 'No description provided.'}</p>}
       </section>
       <footer className="task-dialog-footer"><button type="button" onClick={onClose}>Close</button></footer>
     </dialog>

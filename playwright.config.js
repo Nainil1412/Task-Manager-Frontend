@@ -15,7 +15,7 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
   ],
   webServer: {
-    command: 'node ../backend/index.js',
+    command: 'node ../backend/src/server.js',
     env: { PORT: '3101', HOST: '127.0.0.1' },
     url: 'http://127.0.0.1:3101',
     reuseExistingServer: false,

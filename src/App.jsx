@@ -1,124 +1,88 @@
-import DOMPurify from "dompurify";
-import TaskDescriptionDialog from "./TaskDescriptionDialog.jsx";
-import RichTextEditor from "./RichTextEditor.jsx";
-import StatusSelect from "./StatusSelect.jsx";
+import DuplicateTaskDialog from "./components/tasks/DuplicateTaskDialog.jsx";
+import { useDebouncedValue } from "./hooks/useDebouncedValue.js";
+import TaskRow from "./components/tasks/TaskRow.jsx";
+import RichTextEditor from "./components/forms/RichTextEditor.jsx";
+import StatusSelect from "./components/forms/StatusSelect.jsx";
 import { useEffect, useRef, useState } from "react";
+
+import { request } from "./services/api.js";
+import { useTasks } from "./hooks/useTasks.js";
 
 const FILTERS = ["All", "Pending", "Completed"];
 
-async function request(path = "", options = {}) {
-  const response = await fetch(`/api/tasks${path}`, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
-  });
-  if (!response.ok) {
-    let message = "Something went wrong. Please try again.";
-    try {
-      const body = await response.json();
-      message = typeof body.error === "string" ? body.error : message;
-    } catch {
-      /* A proxy or server can return a non-JSON error. */
-    }
-    throw new Error(message);
-  }
-  return response.status === 204 ? null : response.json();
-}
-
-function TaskRow({ task, busy, onToggle, onDelete, onStatusChange }) {
-  const completed = task.status === "Completed";
-  const [showDetails, setShowDetails] = useState(false);
-  const detailsTrigger = useRef(null);
-  const plainDescription = task.description || new DOMParser().parseFromString(
-    DOMPurify.sanitize(task.descriptionHtml || "", { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }), "text/html"
-  ).body.textContent || "";
-  const preview = plainDescription.replace(/\s+/g, " ").trim();
-  const previewText = preview.length > 220 ? preview.slice(0, 220).trimEnd() + "…" : preview;
-  return (
-    <li className={`task-row ${completed ? "is-completed" : ""}`}>
-      <button
-        className="task-checkbox"
-        type="button"
-        role="checkbox"
-        aria-checked={completed}
-        aria-label={`Mark ${task.name} as ${completed ? "pending" : "completed"}`}
-        disabled={busy}
-        onClick={() => onToggle(task)}
-      >
-        {completed && <span aria-hidden="true">✓</span>}
-      </button>
-      <div className="task-details">
-        <span className="task-name">{task.name}</span>
-        {previewText && (
-          <>
-            <p className="task-description task-preview">{previewText}</p>
-            <button type="button" className="view-details" ref={detailsTrigger} aria-label={`View details for ${task.name}`} onClick={() => setShowDetails(true)}>View details <span aria-hidden="true">↗</span></button>
-          </>
-        )}
-        {showDetails && <TaskDescriptionDialog task={task} returnFocusRef={detailsTrigger} onClose={() => setShowDetails(false)} />}
-      </div>
-      <StatusSelect value={task.status} onChange={(status) => onStatusChange(task, status)} disabled={busy} label={`Status for ${task.name}`} compact />
-      <button
-        className="delete-button"
-        type="button"
-        aria-label={`Delete ${task.name}`}
-        disabled={busy}
-        onClick={() => onDelete(task)}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          aria-hidden="true"
-        >
-          <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7" />
-        </svg>
-      </button>
-    </li>
-  );
-}
 
 export default function App() {
-  const [tasks, setTasks] = useState([]);
   const [name, setName] = useState("");
+  const [duplicateTask, setDuplicateTask] = useState(null);
+  const [duplicateError, setDuplicateError] = useState("");
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 300).trim();
   const [titleError, setTitleError] = useState("");
   const [description, setDescription] = useState({ text: "", html: "" });
   const [status, setStatus] = useState("Pending");
   const [filter, setFilter] = useState("All");
-  const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [busyIds, setBusyIds] = useState(new Set());
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
-  const [reload, setReload] = useState(0);
   const nameInput = useRef(null);
   const addLock = useRef(false);
   const taskLocks = useRef(new Set());
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    request("", { signal: controller.signal })
-      .then(setTasks)
-      .catch((err) => {
-        if (err.name !== "AbortError")
-          setError(
-            "Could not load tasks. Check that the server is running and try again.",
-          );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [reload]);
+  const {
+    tasks,
+    counts,
+    total,
+    loading,
+    loadingMore,
+    error: loadError,
+    hasMore,
+    loadMore,
+    reload,
+  } = useTasks(filter, debouncedSearch);
+  const loadSentinel = useRef(null);
+  const displayedError = error || loadError;
 
-  async function addTask(event) {
-    event.preventDefault();
+  useEffect(() => {
+    if (
+      !hasMore ||
+      loading ||
+      loadingMore ||
+      loadError ||
+      adding ||
+      busyIds.size ||
+      !window.IntersectionObserver ||
+      !loadSentinel.current
+    )
+      return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMore();
+      },
+      { rootMargin: "160px" },
+    );
+    observer.observe(loadSentinel.current);
+    return () => observer.disconnect();
+  }, [
+    hasMore,
+    loading,
+    loadingMore,
+    loadError,
+    adding,
+    busyIds.size,
+    loadMore,
+  ]);
+
+  async function addTask(event, allowDuplicate = false) {
+    event?.preventDefault();
     if (addLock.current) return;
     const trimmedName = name.trim();
     if (!trimmedName || trimmedName.length > 200) {
-      setTitleError(!trimmedName ? "Task title is required." : "Task title must be 200 characters or fewer.");
+      setTitleError(
+        !trimmedName
+          ? "Task title is required."
+          : "Task title must be 200 characters or fewer.",
+      );
       setError("");
       nameInput.current?.focus();
       return;
@@ -131,6 +95,7 @@ export default function App() {
     addLock.current = true;
     setAdding(true);
     setError("");
+    setDuplicateError("");
     try {
       const task = await request("", {
         method: "POST",
@@ -139,18 +104,21 @@ export default function App() {
           description: description.text.trim(),
           descriptionHtml: description.text.trim() ? description.html : "",
           status,
+          ...(allowDuplicate ? { allowDuplicate: true } : {}),
         }),
       });
-      setTasks((current) => [...current, task]);
+      reload();
       setName("");
       setDescription({ text: "", html: "" });
       setAnnouncement(`Added ${task.name}.`);
+      setDuplicateTask(null);
     } catch (err) {
-      setError(
-        err.message === "Failed to fetch"
-          ? "Could not connect to the server. Please try again."
-          : err.message,
-      );
+      if (err.code === "DUPLICATE_TITLE") setDuplicateTask({ title: trimmedName });
+      else {
+        const message = err.message === "Failed to fetch" ? "Could not connect to the server. Please try again." : err.message;
+        if (allowDuplicate) setDuplicateError(message);
+        else setError(message);
+      }
     } finally {
       addLock.current = false;
       setAdding(false);
@@ -166,17 +134,17 @@ export default function App() {
     try {
       if (action === "delete") {
         await request(`/${encodeURIComponent(task.id)}`, { method: "DELETE" });
-        setTasks((current) => current.filter((item) => item.id !== task.id));
+        reload();
         setAnnouncement(`Deleted ${task.name}.`);
       } else {
-        const nextStatus = requestedStatus ?? (task.status === "Pending" ? "Completed" : "Pending");
+        const nextStatus =
+          requestedStatus ??
+          (task.status === "Pending" ? "Completed" : "Pending");
         const updated = await request(`/${encodeURIComponent(task.id)}`, {
           method: "PUT",
           body: JSON.stringify({ status: nextStatus }),
         });
-        setTasks((current) =>
-          current.map((item) => (item.id === task.id ? updated : item)),
-        );
+        reload();
         setAnnouncement(`${task.name} marked ${nextStatus.toLowerCase()}.`);
       }
     } catch (err) {
@@ -191,20 +159,11 @@ export default function App() {
     }
   }
 
-  const completedCount = tasks.filter(
-    (task) => task.status === "Completed",
-  ).length;
-  const pendingCount = tasks.length - completedCount;
-  const visibleTasks = tasks.filter(
-    (task) => filter === "All" || task.status === filter,
-  );
-  const counts = {
-    All: tasks.length,
-    Pending: pendingCount,
-    Completed: completedCount,
-  };
-  const completion = tasks.length
-    ? Math.round((completedCount / tasks.length) * 100)
+  const completedCount = counts.Completed;
+  const pendingCount = counts.Pending;
+  const visibleTasks = tasks;
+  const completion = counts.All
+    ? Math.round((completedCount / counts.All) * 100)
     : 0;
 
   return (
@@ -230,7 +189,7 @@ export default function App() {
         <section className="overview" aria-label="Task overview">
           <div className="stat">
             <span className="stat-label">Total tasks</span>
-            <strong>{tasks.length.toString().padStart(2, "0")}</strong>
+            <strong>{counts.All.toString().padStart(2, "0")}</strong>
             <span className="stat-caption">Everything on your list</span>
           </div>
           <div className="stat">
@@ -264,7 +223,7 @@ export default function App() {
               <div style={{ width: `${completion}%` }} />
             </div>
             <span className="stat-caption">
-              {tasks.length && completedCount === tasks.length
+              {counts.All && completedCount === counts.All
                 ? "All done. Enjoy the breathing room."
                 : "Every completed task counts."}
             </span>
@@ -280,14 +239,22 @@ export default function App() {
               ↗
             </span>
           </div>
-          <form className="add-form" onSubmit={addTask} aria-label="Add a task" noValidate>
+          <form
+            className="add-form"
+            onSubmit={addTask}
+            aria-label="Add a task"
+            noValidate
+          >
             <div className="name-field">
               <label htmlFor="task-name">Task title</label>
               <input
                 ref={nameInput}
                 id="task-name"
                 value={name}
-                onChange={(event) => { setName(event.target.value); if (event.target.value.trim()) setTitleError(""); }}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (event.target.value.trim()) setTitleError("");
+                }}
                 aria-invalid={Boolean(titleError)}
                 aria-describedby={titleError ? "task-title-error" : undefined}
                 placeholder="What needs to get done?"
@@ -296,7 +263,11 @@ export default function App() {
                 disabled={adding || loading}
                 autoComplete="off"
               />
-              {titleError && <p className="field-error" id="task-title-error" role="alert">{titleError}</p>}
+              {titleError && (
+                <p className="field-error" id="task-title-error" role="alert">
+                  {titleError}
+                </p>
+              )}
             </div>
             <StatusSelect
               value={status}
@@ -321,13 +292,16 @@ export default function App() {
               {adding ? "Adding…" : "Add task"}
             </button>
           </form>
-          {error && (
+          {displayedError && (
             <div className="error-message" role="alert">
-              <span>{error}</span>
+              <span>{displayedError}</span>
               {!loading && (
                 <button
                   type="button"
-                  onClick={() => setReload((value) => value + 1)}
+                  onClick={() => {
+                    setError("");
+                    reload();
+                  }}
                   disabled={adding || busyIds.size > 0}
                 >
                   Reload tasks
@@ -335,6 +309,7 @@ export default function App() {
               )}
             </div>
           )}
+          <div className="task-search"><label htmlFor="task-search">Search tasks</label><div className="search-field"><input id="task-search" type="search" value={search} maxLength={200} onChange={(event) => setSearch(event.target.value)} placeholder="Search by title or description…" />{search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")}>×</button>}</div></div>
           <div className="list-toolbar">
             <div className="filters" role="group" aria-label="Filter tasks">
               {FILTERS.map((item) => (
@@ -351,8 +326,7 @@ export default function App() {
               ))}
             </div>
             <span className="list-count">
-              {visibleTasks.length}{" "}
-              {visibleTasks.length === 1 ? "task" : "tasks"}
+              {total} {total === 1 ? "task" : "tasks"}
             </span>
           </div>
           {loading ? (
@@ -362,13 +336,15 @@ export default function App() {
             </div>
           ) : visibleTasks.length ? (
             <ul className="task-list" aria-label={`${filter} tasks`}>
-              {visibleTasks.map((task) => (
+              {visibleTasks.map((task, index) => (
                 <TaskRow
                   key={task.id}
                   task={task}
+                  number={index + 1}
                   busy={busyIds.has(task.id)}
-                  onToggle={(item) => changeTask(item, "toggle")}
-                  onStatusChange={(item, nextStatus) => changeTask(item, "status", nextStatus)}
+                  onStatusChange={(item, nextStatus) =>
+                    changeTask(item, "status", nextStatus)
+                  }
                   onDelete={(item) => changeTask(item, "delete")}
                 />
               ))}
@@ -379,17 +355,38 @@ export default function App() {
                 ✓
               </span>
               <h3>
-                {filter === "All"
+                {debouncedSearch ? "No matching tasks." : filter === "All"
                   ? "A fresh start."
                   : `No ${filter.toLowerCase()} tasks.`}
               </h3>
               <p>
-                {filter === "All"
+                {debouncedSearch ? "Try another search or change the status filter." : filter === "All"
                   ? "Add your first task above. Good things start with one small step."
                   : filter === "Pending"
                     ? "You’re all caught up. Add a task whenever you’re ready."
                     : "Complete a task and celebrate your first win."}
               </p>
+            </div>
+          )}
+          {!loading && tasks.length > 0 && (
+            <div className="pagination-footer" ref={loadSentinel}>
+              <span role="status">
+                Showing {tasks.length} of {total} tasks
+                {loadingMore ? " · Loading more…" : ""}
+              </span>
+              {hasMore && (
+                <button
+                  type="button"
+                  onClick={loadMore}
+                  disabled={loadingMore || adding || busyIds.size > 0}
+                >
+                  {loadingMore
+                    ? "Loading…"
+                    : loadError
+                      ? "Retry loading more"
+                      : "Load more"}
+                </button>
+              )}
             </div>
           )}
           <div className="workspace-footer">
@@ -403,6 +400,7 @@ export default function App() {
       <footer className="page-footer">
         <span>Task Manager</span>
       </footer>
+      {duplicateTask && <DuplicateTaskDialog title={duplicateTask.title} busy={adding} error={duplicateError} onConfirm={() => addTask(null, true)} onRename={() => { setDuplicateTask(null); setDuplicateError(""); requestAnimationFrame(() => { nameInput.current?.focus(); nameInput.current?.select(); }); }} />}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>

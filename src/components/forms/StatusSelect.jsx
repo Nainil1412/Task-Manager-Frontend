@@ -18,24 +18,32 @@ export default function StatusSelect({ value, onChange, disabled, label = 'Statu
     function closeOutside(event) {
       if (!container.current?.contains(event.target) && !menu.current?.contains(event.target)) setOpen(false);
     }
-    const closeMenu = () => setOpen(false);
+    const repositionMenu = () => {
+      const bounds = trigger.current?.getBoundingClientRect();
+      if (!bounds || bounds.bottom < 0 || bounds.top > window.innerHeight) setOpen(false);
+      else positionMenu();
+    };
     document.addEventListener('pointerdown', closeOutside);
-    window.addEventListener('resize', closeMenu);
-    window.addEventListener('scroll', closeMenu, true);
+    window.addEventListener('resize', repositionMenu);
+    window.addEventListener('scroll', repositionMenu, true);
     return () => {
       document.removeEventListener('pointerdown', closeOutside);
-      window.removeEventListener('resize', closeMenu);
-      window.removeEventListener('scroll', closeMenu, true);
+      window.removeEventListener('resize', repositionMenu);
+      window.removeEventListener('scroll', repositionMenu, true);
     };
   }, [expanded]);
 
-  function showOptions() {
+  function positionMenu() {
     const bounds = trigger.current.getBoundingClientRect();
     const width = Math.min(Math.max(bounds.width, 160), window.innerWidth - 24);
     const menuHeight = 112;
     const top = window.innerHeight - bounds.bottom >= menuHeight + 6
       ? bounds.bottom + 6 : Math.max(8, bounds.top - menuHeight - 6);
     setMenuStyle({ position: 'fixed', top, left: Math.max(12, Math.min(bounds.left, window.innerWidth - width - 12)), width, right: 'auto', zIndex: 100 });
+  }
+
+  function showOptions() {
+    positionMenu();
     setActiveIndex(OPTIONS.indexOf(value));
     setOpen(true);
   }

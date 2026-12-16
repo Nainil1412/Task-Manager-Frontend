@@ -5,8 +5,11 @@ A React interface for creating and tracking tasks. It connects to the [Task Mana
 ## Features
 
 - Add a task with a title, an optional description, and Pending or Completed status.
-- View compact task previews, open full descriptions in a scrollable details dialog, change status using the inline dropdown or checkbox, and delete tasks.
-- Filter tasks by All, Pending, or Completed.
+- View compact task previews, open full descriptions in a scrollable details dialog, change status using the inline dropdown, and delete tasks.
+- Filter tasks by All, Pending, or Completed with accurate server totals.
+- Search titles and full descriptions with a 300 ms debounce.
+- Confirm duplicate titles before creating another task, or keep the draft and change its title.
+- Load tasks in batches of 15 with infinite scrolling, a Load more fallback, and continuous row numbering.
 - See task totals and completion progress.
 - Use the responsive interface with keyboard controls, loading indicators, validation, and error messages.
 
@@ -63,20 +66,28 @@ GitHub Actions runs dependency installation, tests, a production build, and a de
 
 ```text
 src/
-  App.jsx           Task interface and API integration
+  components/
+    tasks/          TaskRow and full-description dialog
+    forms/          Status select, rich text editor, and their tests
+  hooks/            Paginated task loading and hook tests
+  services/         Shared HTTP API client
+  styles/           Global and rich text editor styles
+  test/             Shared test environment setup
+  App.jsx           Main task workflow and page layout
+  App.test.jsx      Application integration tests
   main.jsx          React entry point
-  styles.css        Responsive styles
-  App.test.jsx      Interface integration tests
-  test-setup.js     Test environment setup
+e2e/                Desktop and mobile browser tests
 index.html          HTML entry point
-vite.config.js      Development proxy and test configuration
+vite.config.js      Development proxy, build, and unit test configuration
+playwright.config.js Browser test configuration
 ```
 
 ## API integration
 
 | Method | Frontend request | Purpose |
 | --- | --- | --- |
-| GET | `/api/tasks` | Load all tasks |
+| GET | `/api/tasks?limit=15&status=All` | Load a page of task previews and counts |
+| GET | `/api/tasks/:id` | Load the complete task for the details modal |
 | POST | `/api/tasks` | Create a task |
 | PUT | `/api/tasks/:id` | Change a task's status |
 | DELETE | `/api/tasks/:id` | Delete a task |
@@ -95,3 +106,13 @@ npm run test:e2e
 ```
 
 This builds the frontend, starts the backend on port 3101, and checks real task workflows on desktop and mobile viewports. If Chrome is already installed, use `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` instead. Test traces and screenshots are written to `test-results/` and excluded from Git.
+
+## Pagination
+
+The list loads 15 tasks at a time, newest first. Scrolling near the bottom automatically requests the next cursor; the Load more button provides a keyboard-accessible fallback. Status filtering runs on the backend and starts a fresh page. Rows show continuous numbers within the selected list. Page requests return short previews, while View details fetches the full task description. Failed page loads retain the visible tasks and can be retried. Adding, deleting, or updating a task refreshes the first page and current counts.
+
+## Duplicate titles and search
+
+The backend detects duplicate titles across every task, ignoring case and extra whitespace. The confirmation popup offers Create with same title or Change title. The description stays intact while renaming. Explicit confirmation adds `allowDuplicate: true` to creation; unconfirmed duplicates are rejected.
+
+Search waits 300 ms after typing stops, then sends `q` with the selected status and pagination cursor. It searches full descriptions, including text beyond the list preview. Changing search resets the page and cancels stale requests.

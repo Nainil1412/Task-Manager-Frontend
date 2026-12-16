@@ -3,7 +3,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import CharacterCount from '@tiptap/extension-character-count';
 import Placeholder from '@tiptap/extension-placeholder';
-import './rich-text.css';
+import '../../styles/rich-text.css';
 
 const ACTIONS = [
   ['Bold', 'bold', 'toggleBold', 'B', 'format-bold'],
