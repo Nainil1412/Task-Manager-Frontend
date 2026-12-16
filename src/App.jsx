@@ -162,9 +162,8 @@ export default function App() {
           {loading ? <div className="empty-state" role="status"><span className="loading-indicator" />Loading your tasks…</div> : visibleTasks.length ? <ul className="task-list" aria-label={`${filter} tasks`}>{visibleTasks.map((task) => <TaskRow key={task.id} task={task} busy={busyIds.has(task.id)} onToggle={(item) => changeTask(item, 'toggle')} onDelete={(item) => changeTask(item, 'delete')} />)}</ul> : <div className="empty-state"><span className="empty-icon" aria-hidden="true">✓</span><h3>{filter === 'All' ? 'A fresh start.' : `No ${filter.toLowerCase()} tasks.`}</h3><p>{filter === 'All' ? 'Add your first task above. Good things start with one small step.' : filter === 'Pending' ? 'You’re all caught up. Add a task whenever you’re ready.' : 'Complete a task and celebrate your first win.'}</p></div>}
           <div className="workspace-footer"><span className="small-dot green" /><span>Tasks are stored in memory and reset when the server restarts.</span></div>
         </section>
-        <p className="bottom-note">Less overwhelm. More forward.</p>
       </main>
-      <footer className="page-footer"><span>Task Manager</span><span>Built for a more focused day.</span></footer>
+      <footer className="page-footer"><span>Task Manager</span></footer>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     </div>
   );
