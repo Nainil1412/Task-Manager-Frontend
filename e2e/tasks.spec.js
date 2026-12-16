@@ -43,9 +43,12 @@ test('add, filter, toggle, reload, and delete tasks through the real API', async
 test('task names render safely as text and empty names are rejected', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByLabel('Task title')).toBeEnabled();
+  await page.getByRole('button', { name: 'Add task', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Task title is required.');
+  await expect(page.getByLabel('Task title')).toHaveAttribute('aria-invalid', 'true');
   await page.getByLabel('Task title').fill('   ');
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Enter a task title');
+  await expect(page.getByRole('alert')).toContainText('Task title is required.');
   const name = '<img src=x onerror=alert(1)>';
   await page.getByLabel('Task title').fill(name);
   await page.getByRole('button', { name: 'Add task', exact: true }).click();

@@ -956,3 +956,7 @@ input:focus,select:focus {
 @media (max-width: 700px) {
   .task-row > .task-status-control { margin-left: 38px; width: 138px; }
 }
+
+.name-field { position: relative; }
+.name-field input[aria-invalid="true"] { border-color: #b95b45; }
+.field-error { margin: 6px 0 0; color: #a84630; font-size: 12px; line-height: 1.5; }

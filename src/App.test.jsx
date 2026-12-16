@@ -108,7 +108,7 @@ describe('task interactions', () => {
     await ready();
     await user.type(screen.getByLabelText('Task title'), '   ');
     await user.click(screen.getByRole('button', { name: 'Add task' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a task title');
+    expect(screen.getByRole('alert')).toHaveTextContent('Task title is required.');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('Task title')).toHaveFocus();
   });
@@ -291,4 +291,20 @@ it('keeps task details open when StrictMode repeats the modal effect lifecycle',
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   await user.click(trigger);
   expect(screen.getByRole('dialog', { name: pending.name })).toHaveAttribute('open');
+});
+
+it('shows a custom inline required error instead of browser validation for an empty title', async () => {
+  const user = userEvent.setup();
+  await ready();
+  expect(screen.getByRole('form', { name: 'Add a task' })).toHaveAttribute('novalidate');
+  await user.click(screen.getByRole('button', { name: 'Add task' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Task title is required.');
+  const title = screen.getByLabelText('Task title');
+  expect(title).toHaveAttribute('aria-invalid', 'true');
+  expect(title).toHaveAccessibleDescription('Task title is required.');
+  expect(title).toHaveFocus();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await user.type(title, 'Valid title');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(title).toHaveAttribute('aria-invalid', 'false');
 });

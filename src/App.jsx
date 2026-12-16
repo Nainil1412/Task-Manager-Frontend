@@ -81,6 +81,7 @@ function TaskRow({ task, busy, onToggle, onDelete, onStatusChange }) {
 export default function App() {
   const [tasks, setTasks] = useState([]);
   const [name, setName] = useState("");
+  const [titleError, setTitleError] = useState("");
   const [description, setDescription] = useState({ text: "", html: "" });
   const [status, setStatus] = useState("Pending");
   const [filter, setFilter] = useState("All");
@@ -117,7 +118,8 @@ export default function App() {
     if (addLock.current) return;
     const trimmedName = name.trim();
     if (!trimmedName || trimmedName.length > 200) {
-      setError("Enter a task title between 1 and 200 characters.");
+      setTitleError(!trimmedName ? "Task title is required." : "Task title must be 200 characters or fewer.");
+      setError("");
       nameInput.current?.focus();
       return;
     }
@@ -125,6 +127,7 @@ export default function App() {
       setError("Description is too long. Please shorten it.");
       return;
     }
+    setTitleError("");
     addLock.current = true;
     setAdding(true);
     setError("");
@@ -277,20 +280,23 @@ export default function App() {
               ↗
             </span>
           </div>
-          <form className="add-form" onSubmit={addTask} aria-label="Add a task">
+          <form className="add-form" onSubmit={addTask} aria-label="Add a task" noValidate>
             <div className="name-field">
               <label htmlFor="task-name">Task title</label>
               <input
                 ref={nameInput}
                 id="task-name"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => { setName(event.target.value); if (event.target.value.trim()) setTitleError(""); }}
+                aria-invalid={Boolean(titleError)}
+                aria-describedby={titleError ? "task-title-error" : undefined}
                 placeholder="What needs to get done?"
                 maxLength={200}
                 required
                 disabled={adding || loading}
                 autoComplete="off"
               />
+              {titleError && <p className="field-error" id="task-title-error" role="alert">{titleError}</p>}
             </div>
             <StatusSelect
               value={status}
