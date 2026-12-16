@@ -17,11 +17,11 @@ body {
   margin: 0;
 }
 
-button,input,select {
+button,input,select,textarea {
   font: inherit;
 }
 
-button,a,input,select {
+button,a,input,select,textarea {
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -29,12 +29,12 @@ button {
   cursor: pointer;
 }
 
-button:disabled,input:disabled,select:disabled {
+button:disabled,input:disabled,select:disabled,textarea:disabled {
   cursor: wait;
   opacity: .58;
 }
 
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible {
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {
   outline: 3px solid #8eb799;
   outline-offset: 4px;
 }
@@ -824,4 +824,53 @@ input:focus,select:focus {
     min-height: 44px;
     font-size: 14px;
   }
+}
+
+/* Task details form */
+.add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 145px;
+  align-items: end;
+  gap: 18px 12px;
+}
+.description-field {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.description-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 92px;
+  resize: vertical;
+  padding: 12px 13px;
+  border: 1px solid #dfe4da;
+  border-radius: 7px;
+  background: #fff;
+  color: #354534;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.description-field textarea::placeholder { color: #6b7764; }
+.optional-label, .field-hint { color: #6b7764; font-size: 12px; font-weight: 400; }
+.field-hint { display: block; margin-top: 6px; }
+.add-form .add-button { grid-column: 2; }
+.task-details { flex: 1; min-width: 0; }
+.task-name { display: block; }
+.task-description {
+  margin: 5px 0 0;
+  color: #63705f;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .add-form { grid-template-columns: minmax(0, 1fr) 130px; }
+  .add-form .name-field, .description-field { grid-column: 1 / -1; }
+  .add-form .status-field { grid-column: 1 / -1; width: 100%; }
+  .description-field textarea { font-size: 16px; }
+  .task-row { flex-wrap: wrap; }
+  .task-details { flex-basis: calc(100% - 50px); }
+  .task-row .status-badge { margin-left: 38px; }
+  .task-row .delete-button { margin-left: auto; }
 }

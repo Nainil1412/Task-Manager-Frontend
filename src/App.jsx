@@ -34,7 +34,10 @@ function TaskRow({ task, busy, onToggle, onDelete }) {
       >
         {completed && <span aria-hidden="true">✓</span>}
       </button>
-      <span className="task-name">{task.name}</span>
+      <div className="task-details">
+        <span className="task-name">{task.name}</span>
+        {task.description && <p className="task-description">{task.description}</p>}
+      </div>
       <span className={`status-badge ${completed ? 'completed' : 'pending'}`}>{task.status}</span>
       <button
         className="delete-button"
@@ -52,6 +55,7 @@ function TaskRow({ task, busy, onToggle, onDelete }) {
 export default function App() {
   const [tasks, setTasks] = useState([]);
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [status, setStatus] = useState('Pending');
   const [filter, setFilter] = useState('All');
   const [loading, setLoading] = useState(true);
@@ -82,17 +86,22 @@ export default function App() {
     if (addLock.current) return;
     const trimmedName = name.trim();
     if (!trimmedName || trimmedName.length > 200) {
-      setError('Enter a task name between 1 and 200 characters.');
+      setError('Enter a task title between 1 and 200 characters.');
       nameInput.current?.focus();
+      return;
+    }
+    if (description.trim().length > 2000) {
+      setError('Description must be 2000 characters or fewer.');
       return;
     }
     addLock.current = true;
     setAdding(true);
     setError('');
     try {
-      const task = await request('', { method: 'POST', body: JSON.stringify({ name: trimmedName, status }) });
+      const task = await request('', { method: 'POST', body: JSON.stringify({ name: trimmedName, description: description.trim(), status }) });
       setTasks((current) => [...current, task]);
       setName('');
+      setDescription('');
       setAnnouncement(`Added ${task.name}.`);
     } catch (err) {
       setError(err.message === 'Failed to fetch' ? 'Could not connect to the server. Please try again.' : err.message);
@@ -152,8 +161,9 @@ export default function App() {
         <section className="workspace" aria-labelledby="tasks-title">
           <div className="workspace-heading"><div><p className="eyebrow">ONE STEP AT A TIME</p><h2 id="tasks-title">Your tasks</h2></div><span className="workspace-marker" aria-hidden="true">↗</span></div>
           <form className="add-form" onSubmit={addTask} aria-label="Add a task">
-            <div className="name-field"><label htmlFor="task-name">Task name</label><input ref={nameInput} id="task-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="What needs to get done?" maxLength={200} required disabled={adding || loading} autoComplete="off" /></div>
+            <div className="name-field"><label htmlFor="task-name">Task title</label><input ref={nameInput} id="task-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="What needs to get done?" maxLength={200} required disabled={adding || loading} autoComplete="off" /></div>
             <StatusSelect value={status} onChange={setStatus} disabled={adding || loading} />
+            <div className="description-field"><label htmlFor="task-description">Description <span className="optional-label">(optional)</span></label><textarea id="task-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Add details, notes, or next steps…" maxLength={2000} rows={3} disabled={adding || loading} aria-describedby="description-hint" /><span id="description-hint" className="field-hint">Up to 2,000 characters</span></div>
             <button className="add-button" type="submit" disabled={adding || loading}><span aria-hidden="true">＋</span>{adding ? 'Adding…' : 'Add task'}</button>
           </form>
           {error && <div className="error-message" role="alert"><span>{error}</span>{!loading && <button type="button" onClick={() => setReload((value) => value + 1)} disabled={adding || busyIds.size > 0}>Reload tasks</button>}</div>}

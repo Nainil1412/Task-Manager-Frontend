@@ -12,7 +12,7 @@ function response(body, status = 200) {
 }
 async function ready() {
   render(<App />);
-  await waitFor(() => expect(screen.getByLabelText('Task name')).toBeEnabled());
+  await waitFor(() => expect(screen.getByLabelText('Task title')).toBeEnabled());
 }
 beforeEach(() => {
   tasks = [{ ...pending }, { ...completed }];
@@ -58,14 +58,14 @@ describe('task interactions', () => {
   it('adds a trimmed task with the selected status and clears the input', async () => {
     const user = userEvent.setup();
     await ready();
-    await user.type(screen.getByLabelText('Task name'), '  New task  ');
+    await user.type(screen.getByLabelText('Task title'), '  New task  ');
     await user.click(screen.getByRole('combobox', { name: 'Status' }));
     await user.click(screen.getByRole('option', { name: 'Completed' }));
     await user.click(screen.getByRole('button', { name: 'Add task' }));
     expect(await screen.findByText('New task')).toBeInTheDocument();
-    expect(screen.getByLabelText('Task name')).toHaveValue('');
+    expect(screen.getByLabelText('Task title')).toHaveValue('');
     expect(fetchMock).toHaveBeenCalledWith('/api/tasks', expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ name: 'New task', status: 'Completed' }),
+      method: 'POST', body: JSON.stringify({ name: 'New task', description: '', status: 'Completed' }),
     }));
     expect(screen.getByRole('checkbox', { name: 'Mark New task as pending' })).toHaveAttribute('aria-checked', 'true');
   });
@@ -94,11 +94,11 @@ describe('task interactions', () => {
   it('rejects whitespace names without posting and keeps focus on the input', async () => {
     const user = userEvent.setup();
     await ready();
-    await user.type(screen.getByLabelText('Task name'), '   ');
+    await user.type(screen.getByLabelText('Task title'), '   ');
     await user.click(screen.getByRole('button', { name: 'Add task' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a task name');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a task title');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText('Task name')).toHaveFocus();
+    expect(screen.getByLabelText('Task title')).toHaveFocus();
   });
 
   it('shows an empty state when no tasks exist', async () => {
@@ -142,10 +142,10 @@ describe('failure and concurrency handling', () => {
     const user = userEvent.setup();
     await ready();
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    await user.type(screen.getByLabelText('Task name'), 'Keep my draft');
+    await user.type(screen.getByLabelText('Task title'), 'Keep my draft');
     await user.click(screen.getByRole('button', { name: 'Add task' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not connect');
-    expect(screen.getByLabelText('Task name')).toHaveValue('Keep my draft');
+    expect(screen.getByLabelText('Task title')).toHaveValue('Keep my draft');
     expect(within(screen.getByRole('list')).queryByText('Keep my draft')).not.toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe('failure and concurrency handling', () => {
     await ready();
     let resolve;
     fetchMock.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
-    await user.type(screen.getByLabelText('Task name'), 'Only once');
+    await user.type(screen.getByLabelText('Task title'), 'Only once');
     const form = screen.getByRole('form', { name: 'Add a task' });
     fireEvent.submit(form);
     fireEvent.submit(form);
@@ -171,5 +171,40 @@ describe('failure and concurrency handling', () => {
     await user.click(screen.getByRole('checkbox', { name: `Mark ${pending.name} as completed` }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Update failed');
     expect(screen.getByRole('checkbox', { name: `Mark ${pending.name} as completed` })).toHaveAttribute('aria-checked', 'false');
+  });
+});
+
+describe('task descriptions', () => {
+  it('saves a trimmed title and multiline description and clears both fields', async () => {
+    const user = userEvent.setup();
+    await ready();
+    await user.type(screen.getByLabelText('Task title'), '  Plan review  ');
+    await user.type(screen.getByLabelText(/Description/), '  Check APIs\nReview UI  ');
+    await user.click(screen.getByRole('button', { name: 'Add task' }));
+    expect(await screen.findByText('Plan review')).toBeInTheDocument();
+    expect(screen.getByText(/Check APIs/)).toHaveTextContent('Check APIs Review UI');
+    expect(fetchMock).toHaveBeenCalledWith('/api/tasks', expect.objectContaining({
+      body: JSON.stringify({ name: 'Plan review', description: 'Check APIs\nReview UI', status: 'Pending' }),
+    }));
+    expect(screen.getByLabelText(/Description/)).toHaveValue('');
+    expect(screen.getByLabelText('Task title')).toHaveValue('');
+  });
+
+  it('preserves the description draft after a failed request', async () => {
+    const user = userEvent.setup();
+    await ready();
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await user.type(screen.getByLabelText('Task title'), 'Draft');
+    await user.type(screen.getByLabelText(/Description/), 'Keep these details');
+    await user.click(screen.getByRole('button', { name: 'Add task' }));
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText(/Description/)).toHaveValue('Keep these details');
+  });
+
+  it('renders description markup as text', async () => {
+    tasks = [{ ...pending, description: '<script>alert(1)</script>' }];
+    const { container } = render(<App />);
+    expect(await screen.findByText('<script>alert(1)</script>')).toBeInTheDocument();
+    expect(container.querySelector('.task-description script')).toBeNull();
   });
 });

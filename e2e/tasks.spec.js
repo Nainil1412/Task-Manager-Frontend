@@ -10,10 +10,11 @@ test('add, filter, toggle, reload, and delete tasks through the real API', async
   page.on('pageerror', error => browserErrors.push(error.message));
   await page.goto('/');
   await expect(page.getByText('A fresh start.')).toBeVisible();
-  await page.getByLabel('Task name').fill('Prepare submission');
+  await page.getByLabel('Task title').fill('Prepare submission');
+  await page.getByLabel(/Description/).fill('Check all features before submitting.');
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByText('Prepare submission', { exact: true })).toBeVisible();
-  await page.getByLabel('Task name').fill('Review requirements');
+  await page.getByLabel('Task title').fill('Review requirements');
   await page.getByRole('combobox', { name: 'Status' }).click();
   await page.getByRole('option', { name: 'Completed' }).click();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
@@ -29,6 +30,7 @@ test('add, filter, toggle, reload, and delete tasks through the real API', async
   await page.getByRole('button', { name: /^All/ }).click();
   await page.reload();
   await expect(page.getByRole('checkbox')).toHaveCount(2);
+  await expect(page.getByText('Check all features before submitting.', { exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Mark Prepare submission as completed' })).toHaveAttribute('aria-checked', 'false');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('task-manager.png'), fullPage: true });
@@ -40,12 +42,12 @@ test('add, filter, toggle, reload, and delete tasks through the real API', async
 
 test('task names render safely as text and empty names are rejected', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByLabel('Task name')).toBeEnabled();
-  await page.getByLabel('Task name').fill('   ');
+  await expect(page.getByLabel('Task title')).toBeEnabled();
+  await page.getByLabel('Task title').fill('   ');
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Enter a task name');
+  await expect(page.getByRole('alert')).toContainText('Enter a task title');
   const name = '<img src=x onerror=alert(1)>';
-  await page.getByLabel('Task name').fill(name);
+  await page.getByLabel('Task title').fill(name);
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByText(name, { exact: true })).toBeVisible();
   await expect(page.locator('.task-name img')).toHaveCount(0);
