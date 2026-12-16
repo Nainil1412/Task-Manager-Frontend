@@ -1,0 +1,87 @@
+.rich-text-field {
+  overflow: hidden;
+  border: 1px solid #dfe4da;
+  border-radius: 7px;
+  background: #fff;
+}
+.rich-text-field:focus-within {
+  border-color: #819875;
+  box-shadow: 0 0 0 2px #e7eee1;
+}
+.rich-text-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e8ede3;
+  background: #fafbf8;
+}
+.rich-text-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #53664a;
+  font-size: 14px;
+  line-height: 1;
+}
+.rich-text-toolbar button:hover:not(:disabled),
+.rich-text-toolbar button[aria-pressed='true'] {
+  background: #e5eddd;
+  color: #294e3c;
+}
+.rich-text-toolbar button:disabled { cursor: default; opacity: .45; }
+.rich-text-toolbar .format-bold { font-weight: 800; }
+.rich-text-toolbar .format-italic { font-style: italic; }
+.rich-text-toolbar .format-underline { text-decoration: underline; }
+.rich-text-toolbar .format-strike { text-decoration: line-through; }
+.editor-toolbar-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: #dfe4da;
+}
+.description-editor {
+  min-height: 120px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 12px 14px;
+  color: #354534;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.description-editor:focus-visible { outline: none; }
+.description-editor p { margin: 0 0 8px; }
+.description-editor p:last-child { margin-bottom: 0; }
+.description-editor ul, .description-editor ol { padding-left: 24px; margin: 8px 0; }
+.description-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: #6b7764;
+  pointer-events: none;
+}
+.rich-text-hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid #edf0e8;
+  color: #63725b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.rich-text-hint .at-limit { color: #9a472e; font-weight: 600; }
+.rich-text-field.is-disabled .description-editor { opacity: .65; }
+@media (max-width: 700px) {
+  .description-editor { font-size: 16px; }
+  .rich-text-toolbar button { min-width: 36px; min-height: 36px; }
+}

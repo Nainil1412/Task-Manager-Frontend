@@ -81,7 +81,7 @@ vite.config.js      Development proxy and test configuration
 | PUT | `/api/tasks/:id` | Change a task's status |
 | DELETE | `/api/tasks/:id` | Delete a task |
 
-Task titles are trimmed and limited to 200 characters. Optional descriptions are trimmed and limited to 2,000 characters. The API stores the task title in its `name` field. Requests use JSON, and the backend validates submitted values. React renders task names as text.
+Task titles are trimmed and limited to 200 characters. Optional rich text descriptions support bold, italic, underline, strikethrough, and lists. Descriptions are trimmed and limited to 32,767 characters. The API stores the task title in its `name` field. Requests use JSON, and the backend validates submitted values. React renders task names as text.
 
 For a production deployment, serve the frontend over HTTPS and route `/api` to the backend under the same origin. Vite's development proxy is only active during `npm run dev`.
 

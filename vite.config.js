@@ -6,6 +6,17 @@ export default defineConfig({
   server: {
     proxy: { '/api': 'http://127.0.0.1:3001' },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            return /tiptap|prosemirror/.test(id) ? 'editor' : 'vendor';
+          }
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{js,jsx}'],

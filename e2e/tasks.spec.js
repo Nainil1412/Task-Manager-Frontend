@@ -11,7 +11,7 @@ test('add, filter, toggle, reload, and delete tasks through the real API', async
   await page.goto('/');
   await expect(page.getByText('A fresh start.')).toBeVisible();
   await page.getByLabel('Task title').fill('Prepare submission');
-  await page.getByLabel(/Description/).fill('Check all features before submitting.');
+  await page.getByLabel(/Task description/).fill('Check all features before submitting.');
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByText('Prepare submission', { exact: true })).toBeVisible();
   await page.getByLabel('Task title').fill('Review requirements');
@@ -51,4 +51,28 @@ test('task names render safely as text and empty names are rejected', async ({ p
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByText(name, { exact: true })).toBeVisible();
   await expect(page.locator('.task-name img')).toHaveCount(0);
+});
+
+test('saves rich formatting, hides the description limit, and serves the favicon', async ({ page, request }) => {
+  await page.goto('/');
+  await page.getByLabel('Task title').fill('Formatted task');
+  const editor = page.getByRole('textbox', { name: 'Task description' });
+  await editor.fill('Important details');
+  await editor.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+  await page.getByRole('button', { name: 'Bold', exact: true }).click();
+  await page.getByRole('button', { name: 'Underline', exact: true }).click();
+  await page.getByRole('button', { name: 'Bullet list', exact: true }).click();
+  await expect(editor.locator('strong')).toHaveText('Important details');
+  await expect(editor.locator('u')).toHaveText('Important details');
+  await expect(editor.locator('ul li')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Add task', exact: true }).click();
+  await expect(page.locator('.rich-description strong')).toHaveText('Important details');
+  await expect(editor).toHaveText('');
+  await page.reload();
+  await expect(page.locator('.rich-description u')).toHaveText('Important details');
+  await expect(page.locator('.rich-description ul li')).toHaveCount(1);
+  await expect(page.getByText(/32,?767|2,?000 characters/)).toHaveCount(0);
+  const favicon = await request.get('/favicon.svg');
+  expect(favicon.ok()).toBeTruthy();
+  expect(favicon.headers()['content-type']).toContain('image/svg+xml');
 });

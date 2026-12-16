@@ -3,6 +3,17 @@ import { render, screen, waitFor, within, fireEvent } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import App from './App.jsx';
 
+// App tests isolate the editor's value contract; RichTextEditor has its own tests
+// and the browser suite exercises the real editing surface.
+vi.mock('./RichTextEditor.jsx', () => ({
+  default: ({ value, onChange, disabled }) => (
+    <label>Task description<textarea disabled={disabled} value={value.text} onChange={(event) => {
+      const text = event.target.value;
+      onChange({ text, html: text ? '<p>' + text + '</p>' : '' });
+    }} /></label>
+  ),
+}));
+
 const pending = { id: 'one', name: 'Prepare submission', status: 'Pending' };
 const completed = { id: 'two', name: 'Read requirements', status: 'Completed' };
 let tasks;
@@ -65,7 +76,7 @@ describe('task interactions', () => {
     expect(await screen.findByText('New task')).toBeInTheDocument();
     expect(screen.getByLabelText('Task title')).toHaveValue('');
     expect(fetchMock).toHaveBeenCalledWith('/api/tasks', expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ name: 'New task', description: '', status: 'Completed' }),
+      method: 'POST', body: JSON.stringify({ name: 'New task', description: '', descriptionHtml: '', status: 'Completed' }),
     }));
     expect(screen.getByRole('checkbox', { name: 'Mark New task as pending' })).toHaveAttribute('aria-checked', 'true');
   });
@@ -179,14 +190,14 @@ describe('task descriptions', () => {
     const user = userEvent.setup();
     await ready();
     await user.type(screen.getByLabelText('Task title'), '  Plan review  ');
-    await user.type(screen.getByLabelText(/Description/), '  Check APIs\nReview UI  ');
+    await user.type(screen.getByLabelText(/Task description/), '  Check APIs\nReview UI  ');
     await user.click(screen.getByRole('button', { name: 'Add task' }));
     expect(await screen.findByText('Plan review')).toBeInTheDocument();
     expect(screen.getByText(/Check APIs/)).toHaveTextContent('Check APIs Review UI');
     expect(fetchMock).toHaveBeenCalledWith('/api/tasks', expect.objectContaining({
-      body: JSON.stringify({ name: 'Plan review', description: 'Check APIs\nReview UI', status: 'Pending' }),
+      body: JSON.stringify({ name: 'Plan review', description: 'Check APIs\nReview UI', descriptionHtml: '<p>  Check APIs\nReview UI  </p>', status: 'Pending' }),
     }));
-    expect(screen.getByLabelText(/Description/)).toHaveValue('');
+    expect(screen.getByLabelText(/Task description/)).toHaveValue('');
     expect(screen.getByLabelText('Task title')).toHaveValue('');
   });
 
@@ -195,10 +206,10 @@ describe('task descriptions', () => {
     await ready();
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await user.type(screen.getByLabelText('Task title'), 'Draft');
-    await user.type(screen.getByLabelText(/Description/), 'Keep these details');
+    await user.type(screen.getByLabelText(/Task description/), 'Keep these details');
     await user.click(screen.getByRole('button', { name: 'Add task' }));
     await screen.findByRole('alert');
-    expect(screen.getByLabelText(/Description/)).toHaveValue('Keep these details');
+    expect(screen.getByLabelText(/Task description/)).toHaveValue('Keep these details');
   });
 
   it('renders description markup as text', async () => {
@@ -207,4 +218,14 @@ describe('task descriptions', () => {
     expect(await screen.findByText('<script>alert(1)</script>')).toBeInTheDocument();
     expect(container.querySelector('.task-description script')).toBeNull();
   });
+});
+
+
+it('sanitizes stored rich descriptions before rendering formatting', async () => {
+  tasks = [{ ...pending, description: 'Important', descriptionHtml: '<p><strong>Important</strong><img src=x onerror=alert(1)><script>alert(1)</script></p>' }];
+  const { container } = render(<App />);
+  expect(await screen.findByText('Important')).toBeInTheDocument();
+  expect(container.querySelector('.rich-description strong')).toHaveTextContent('Important');
+  expect(container.querySelector('.rich-description img')).toBeNull();
+  expect(container.querySelector('.rich-description script')).toBeNull();
 });

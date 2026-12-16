@@ -874,3 +874,8 @@ input:focus,select:focus {
   .task-row .status-badge { margin-left: 38px; }
   .task-row .delete-button { margin-left: auto; }
 }
+
+.rich-description { white-space: normal; }
+.rich-description p { margin: 0 0 6px; }
+.rich-description p:last-child { margin-bottom: 0; }
+.rich-description ul, .rich-description ol { margin: 6px 0; padding-left: 22px; }
