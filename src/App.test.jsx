@@ -224,8 +224,27 @@ describe('task descriptions', () => {
 it('sanitizes stored rich descriptions before rendering formatting', async () => {
   tasks = [{ ...pending, description: 'Important', descriptionHtml: '<p><strong>Important</strong><img src=x onerror=alert(1)><script>alert(1)</script></p>' }];
   const { container } = render(<App />);
-  expect(await screen.findByText('Important')).toBeInTheDocument();
+  await screen.findByText('Important');
+  await userEvent.click(screen.getByRole('button', { name: `View details for ${pending.name}` }));
   expect(container.querySelector('.rich-description strong')).toHaveTextContent('Important');
   expect(container.querySelector('.rich-description img')).toBeNull();
   expect(container.querySelector('.rich-description script')).toBeNull();
+});
+
+
+it('keeps a maximum-length description compact and opens its full content separately', async () => {
+  const user = userEvent.setup();
+  const description = 'x'.repeat(32767);
+  tasks = [{ ...pending, description }];
+  const { container } = render(<App />);
+  await screen.findByText(pending.name);
+  expect(container.querySelector('.task-preview').textContent.length).toBeLessThanOrEqual(221);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: `View details for ${pending.name}` }));
+  expect(screen.getByRole('dialog', { name: pending.name })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Full task description' })).toHaveTextContent(description);
+  expect(document.body.style.overflow).toBe('hidden');
+  await user.click(screen.getByRole('button', { name: 'Close task details' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(document.body.style.overflow).toBe('');
 });

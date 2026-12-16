@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import TaskDescriptionDialog from "./TaskDescriptionDialog.jsx";
 import RichTextEditor from "./RichTextEditor.jsx";
 import StatusSelect from "./StatusSelect.jsx";
 import { useEffect, useRef, useState } from "react";
@@ -25,6 +26,13 @@ async function request(path = "", options = {}) {
 
 function TaskRow({ task, busy, onToggle, onDelete }) {
   const completed = task.status === "Completed";
+  const [showDetails, setShowDetails] = useState(false);
+  const detailsTrigger = useRef(null);
+  const plainDescription = task.description || new DOMParser().parseFromString(
+    DOMPurify.sanitize(task.descriptionHtml || "", { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }), "text/html"
+  ).body.textContent || "";
+  const preview = plainDescription.replace(/\s+/g, " ").trim();
+  const previewText = preview.length > 220 ? preview.slice(0, 220).trimEnd() + "…" : preview;
   return (
     <li className={`task-row ${completed ? "is-completed" : ""}`}>
       <button
@@ -40,31 +48,13 @@ function TaskRow({ task, busy, onToggle, onDelete }) {
       </button>
       <div className="task-details">
         <span className="task-name">{task.name}</span>
-        {task.descriptionHtml ? (
-          <div
-            className="task-description rich-description"
-            dangerouslySetInnerHTML={{
-              __html: DOMPurify.sanitize(task.descriptionHtml, {
-                ALLOWED_TAGS: [
-                  "p",
-                  "br",
-                  "strong",
-                  "em",
-                  "u",
-                  "s",
-                  "ul",
-                  "ol",
-                  "li",
-                ],
-                ALLOWED_ATTR: [],
-              }),
-            }}
-          />
-        ) : (
-          task.description && (
-            <p className="task-description">{task.description}</p>
-          )
+        {previewText && (
+          <>
+            <p className="task-description task-preview">{previewText}</p>
+            <button type="button" className="view-details" ref={detailsTrigger} aria-label={`View details for ${task.name}`} onClick={() => setShowDetails(true)}>View details <span aria-hidden="true">↗</span></button>
+          </>
         )}
+        {showDetails && <TaskDescriptionDialog task={task} returnFocusRef={detailsTrigger} onClose={() => setShowDetails(false)} />}
       </div>
       <span className={`status-badge ${completed ? "completed" : "pending"}`}>
         {task.status}
