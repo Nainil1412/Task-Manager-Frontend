@@ -1,0 +1,174 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import App from './App.jsx';
+
+const pending = { id: 'one', name: 'Prepare submission', status: 'Pending' };
+const completed = { id: 'two', name: 'Read requirements', status: 'Completed' };
+let tasks;
+let fetchMock;
+function response(body, status = 200) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body };
+}
+async function ready() {
+  render(<App />);
+  await waitFor(() => expect(screen.getByLabelText('Task name')).toBeEnabled());
+}
+beforeEach(() => {
+  tasks = [{ ...pending }, { ...completed }];
+  fetchMock = vi.fn(async (url, options = {}) => {
+    const method = options.method || 'GET';
+    const body = options.body ? JSON.parse(options.body) : undefined;
+    if (method === 'GET') return response([...tasks]);
+    if (method === 'POST') {
+      const task = { id: 'new', ...body };
+      tasks.push(task);
+      return response(task, 201);
+    }
+    const id = url.split('/').at(-1);
+    if (method === 'DELETE') {
+      tasks = tasks.filter(task => task.id !== id);
+      return response(null, 204);
+    }
+    const updated = { ...tasks.find(task => task.id === id), ...body };
+    tasks = tasks.map(task => task.id === id ? updated : task);
+    return response(updated);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('task interactions', () => {
+  it('loads tasks and filters All, Pending, and Completed without extra API calls', async () => {
+    const user = userEvent.setup();
+    await ready();
+    expect(screen.getByText(pending.name)).toBeInTheDocument();
+    expect(screen.getByText(completed.name)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Pending/ }));
+    expect(screen.getByText(pending.name)).toBeInTheDocument();
+    expect(screen.queryByText(completed.name)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Completed/ }));
+    expect(screen.queryByText(pending.name)).not.toBeInTheDocument();
+    expect(screen.getByText(completed.name)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^All/ }));
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds a trimmed task with the selected status and clears the input', async () => {
+    const user = userEvent.setup();
+    await ready();
+    await user.type(screen.getByLabelText('Task name'), '  New task  ');
+    await user.selectOptions(screen.getByLabelText('Status'), 'Completed');
+    await user.click(screen.getByRole('button', { name: 'Add task' }));
+    expect(await screen.findByText('New task')).toBeInTheDocument();
+    expect(screen.getByLabelText('Task name')).toHaveValue('');
+    expect(fetchMock).toHaveBeenCalledWith('/api/tasks', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ name: 'New task', status: 'Completed' }),
+    }));
+    expect(screen.getByRole('checkbox', { name: 'Mark New task as pending' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('toggles both directions and removes completed tasks from the Pending filter', async () => {
+    const user = userEvent.setup();
+    await ready();
+    await user.click(screen.getByRole('checkbox', { name: `Mark ${pending.name} as completed` }));
+    expect(await screen.findByRole('checkbox', { name: `Mark ${pending.name} as pending` })).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('checkbox', { name: `Mark ${pending.name} as pending` }));
+    await screen.findByRole('checkbox', { name: `Mark ${pending.name} as completed` });
+    await user.click(screen.getByRole('button', { name: /^Pending/ }));
+    await user.click(screen.getByRole('checkbox', { name: `Mark ${pending.name} as completed` }));
+    expect(await screen.findByText('No pending tasks.')).toBeInTheDocument();
+  });
+
+  it('deletes a task after the server confirms success', async () => {
+    const user = userEvent.setup();
+    await ready();
+    await user.click(screen.getByRole('button', { name: `Delete ${pending.name}` }));
+    await waitFor(() => expect(screen.queryByText(pending.name)).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith('/api/tasks/one', expect.objectContaining({ method: 'DELETE' }));
+    expect(screen.getByText(completed.name)).toBeInTheDocument();
+  });
+
+  it('rejects whitespace names without posting and keeps focus on the input', async () => {
+    const user = userEvent.setup();
+    await ready();
+    await user.type(screen.getByLabelText('Task name'), '   ');
+    await user.click(screen.getByRole('button', { name: 'Add task' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a task name');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Task name')).toHaveFocus();
+  });
+
+  it('shows an empty state when no tasks exist', async () => {
+    tasks = [];
+    await ready();
+    expect(screen.getByText('A fresh start.')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  });
+
+  it('renders HTML-like task names as text instead of executable elements', async () => {
+    tasks = [{ ...pending, name: '<img src=x onerror=alert(1)>' }];
+    const { container } = render(<App />);
+    expect(await screen.findByText(tasks[0].name)).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+  });
+});
+
+describe('failure and concurrency handling', () => {
+  it('shows load errors and recovers through Reload tasks', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    render(<App />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load tasks');
+    await user.click(screen.getByRole('button', { name: 'Reload tasks' }));
+    expect(await screen.findByText(pending.name)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps a task visible if deleting fails and permits retry', async () => {
+    const user = userEvent.setup();
+    await ready();
+    fetchMock.mockResolvedValueOnce(response({ error: 'Please try again.' }, 500));
+    await user.click(screen.getByRole('button', { name: `Delete ${pending.name}` }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please try again.');
+    expect(screen.getByText(pending.name)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `Delete ${pending.name}` }));
+    await waitFor(() => expect(screen.queryByText(pending.name)).not.toBeInTheDocument());
+  });
+
+  it('keeps input on add failure and never inserts a failed task', async () => {
+    const user = userEvent.setup();
+    await ready();
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await user.type(screen.getByLabelText('Task name'), 'Keep my draft');
+    await user.click(screen.getByRole('button', { name: 'Add task' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not connect');
+    expect(screen.getByLabelText('Task name')).toHaveValue('Keep my draft');
+    expect(within(screen.getByRole('list')).queryByText('Keep my draft')).not.toBeInTheDocument();
+  });
+
+  it('locks repeated submissions until the pending request finishes', async () => {
+    const user = userEvent.setup();
+    await ready();
+    let resolve;
+    fetchMock.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    await user.type(screen.getByLabelText('Task name'), 'Only once');
+    const form = screen.getByRole('form', { name: 'Add a task' });
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(screen.getByRole('button', { name: 'Adding…' })).toBeDisabled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    resolve(response({ id: 'once', name: 'Only once', status: 'Pending' }, 201));
+    expect(await screen.findByText('Only once')).toBeInTheDocument();
+  });
+
+  it('preserves status when a toggle request fails', async () => {
+    const user = userEvent.setup();
+    await ready();
+    fetchMock.mockResolvedValueOnce(response({ error: 'Update failed' }, 500));
+    await user.click(screen.getByRole('checkbox', { name: `Mark ${pending.name} as completed` }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Update failed');
+    expect(screen.getByRole('checkbox', { name: `Mark ${pending.name} as completed` })).toHaveAttribute('aria-checked', 'false');
+  });
+});
