@@ -15,7 +15,7 @@ test('add, filter, toggle, reload, and delete tasks through the real API', async
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByText('Prepare submission', { exact: true })).toBeVisible();
   await page.getByLabel('Task title').fill('Review requirements');
-  await page.getByRole('combobox', { name: 'Status' }).click();
+  await page.getByRole('combobox', { name: 'Status', exact: true }).click();
   await page.getByRole('option', { name: 'Completed' }).click();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await expect(page.getByText('Review requirements', { exact: true })).toBeVisible();
@@ -107,4 +107,26 @@ test('maximum-length descriptions stay compact with a scrollable details dialog'
   await page.getByRole('button', { name: 'Close task details' }).click();
   await expect(dialog).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('inline status dropdown moves tasks between Pending and Completed', async ({ page, request }) => {
+  await request.post('/api/tasks', { data: { name: 'Change my status' } });
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Pending/ }).click();
+  await page.getByRole('combobox', { name: 'Status for Change my status' }).click();
+  const option = page.getByRole('option', { name: 'Completed' });
+  await expect(option).toBeVisible();
+  const bounds = await option.boundingBox();
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(page.viewportSize().height);
+  await option.click();
+  await expect(page.getByText('No pending tasks.')).toBeVisible();
+  await page.getByRole('button', { name: /^Completed/ }).click();
+  await expect(page.getByText('Change my status', { exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Status for Change my status' }).click();
+  await page.getByRole('option', { name: 'Pending' }).click();
+  await expect(page.getByText('No completed tasks.')).toBeVisible();
+  await page.getByRole('button', { name: /^Pending/ }).click();
+  await expect(page.getByText('Change my status', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Status for Change my status' })).toHaveText('Pending');
 });

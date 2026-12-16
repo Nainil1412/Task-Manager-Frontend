@@ -946,3 +946,13 @@ input:focus,select:focus {
   .task-dialog-body { padding: 18px; }
   .task-dialog-footer { padding: 14px 18px; }
 }
+
+.task-status-control { width: 132px; flex-shrink: 0; margin-top: 1px; }
+.task-status-control .status-select { min-height: 32px; padding: 5px 9px; border-color: transparent; font-size: 12px; font-weight: 500; }
+.task-status-control .status-select.pending { color: #997d37; background: #faf4e5; }
+.task-status-control .status-select.completed { color: #65814c; background: #edf3e5; }
+.task-status-control .status-select:hover { border-color: #cbd5c4; }
+.task-status-control .status-select svg { width: 15px; height: 15px; }
+@media (max-width: 700px) {
+  .task-row > .task-status-control { margin-left: 38px; width: 138px; }
+}

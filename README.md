@@ -5,7 +5,7 @@ A React interface for creating and tracking tasks. It connects to the [Task Mana
 ## Features
 
 - Add a task with a title, an optional description, and Pending or Completed status.
-- View compact task previews, open full descriptions in a scrollable details dialog, toggle status, and delete tasks.
+- View compact task previews, open full descriptions in a scrollable details dialog, change status using the inline dropdown or checkbox, and delete tasks.
 - Filter tasks by All, Pending, or Completed.
 - See task totals and completion progress.
 - Use the responsive interface with keyboard controls, loading indicators, validation, and error messages.

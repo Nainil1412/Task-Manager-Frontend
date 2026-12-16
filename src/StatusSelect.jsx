@@ -1,11 +1,14 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 
 const OPTIONS = ['Pending', 'Completed'];
 
-export default function StatusSelect({ value, onChange, disabled }) {
+export default function StatusSelect({ value, onChange, disabled, label = 'Status', compact = false }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [menuStyle, setMenuStyle] = useState({});
+  const menu = useRef(null);
   const container = useRef(null);
   const trigger = useRef(null);
   const expanded = open && !disabled;
@@ -13,19 +16,32 @@ export default function StatusSelect({ value, onChange, disabled }) {
   useEffect(() => {
     if (!expanded) return;
     function closeOutside(event) {
-      if (!container.current?.contains(event.target)) setOpen(false);
+      if (!container.current?.contains(event.target) && !menu.current?.contains(event.target)) setOpen(false);
     }
+    const closeMenu = () => setOpen(false);
     document.addEventListener('pointerdown', closeOutside);
-    return () => document.removeEventListener('pointerdown', closeOutside);
+    window.addEventListener('resize', closeMenu);
+    window.addEventListener('scroll', closeMenu, true);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      window.removeEventListener('resize', closeMenu);
+      window.removeEventListener('scroll', closeMenu, true);
+    };
   }, [expanded]);
 
   function showOptions() {
+    const bounds = trigger.current.getBoundingClientRect();
+    const width = Math.min(Math.max(bounds.width, 160), window.innerWidth - 24);
+    const menuHeight = 112;
+    const top = window.innerHeight - bounds.bottom >= menuHeight + 6
+      ? bounds.bottom + 6 : Math.max(8, bounds.top - menuHeight - 6);
+    setMenuStyle({ position: 'fixed', top, left: Math.max(12, Math.min(bounds.left, window.innerWidth - width - 12)), width, right: 'auto', zIndex: 100 });
     setActiveIndex(OPTIONS.indexOf(value));
     setOpen(true);
   }
 
   function selectOption(option) {
-    onChange(option);
+    if (option !== value) onChange(option);
     setOpen(false);
     trigger.current?.focus();
   }
@@ -53,22 +69,22 @@ export default function StatusSelect({ value, onChange, disabled }) {
       setOpen(false);
     } else if (/^[pc]$/i.test(event.key)) {
       event.preventDefault();
+      showOptions();
       setActiveIndex(event.key.toLowerCase() === 'p' ? 0 : 1);
-      setOpen(true);
     }
   }
 
   return (
-    <div className="status-field" ref={container} onBlur={(event) => {
+    <div className={`status-field ${compact ? "task-status-control" : ""}`} ref={container} onBlur={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }}>
-      <label id={`${id}-label`} htmlFor={`${id}-trigger`}>Status</label>
+      <label id={`${id}-label`} htmlFor={`${id}-trigger`} className={compact ? "sr-only" : undefined}>{label}</label>
       <button
         ref={trigger}
         id={`${id}-trigger`}
         type="button"
         role="combobox"
-        className="status-select"
+        className={`status-select ${compact ? value.toLowerCase() : ""}`}
         aria-labelledby={`${id}-label`}
         aria-haspopup="listbox"
         aria-expanded={expanded}
@@ -81,8 +97,8 @@ export default function StatusSelect({ value, onChange, disabled }) {
         <span>{value}</span>
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
       </button>
-      {expanded && (
-        <ul className="status-options" id={`${id}-options`} role="listbox" aria-labelledby={`${id}-label`}>
+      {expanded && createPortal(
+        <ul ref={menu} style={menuStyle} className="status-options" id={`${id}-options`} role="listbox" aria-labelledby={`${id}-label`}>
           {OPTIONS.map((option, index) => (
             <li
               key={option}
@@ -98,7 +114,7 @@ export default function StatusSelect({ value, onChange, disabled }) {
               {value === option && <span aria-hidden="true">✓</span>}
             </li>
           ))}
-        </ul>
+        </ul>, document.body
       )}
     </div>
   );

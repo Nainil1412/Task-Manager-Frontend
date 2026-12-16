@@ -248,3 +248,30 @@ it('keeps a maximum-length description compact and opens its full content separa
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(document.body.style.overflow).toBe('');
 });
+
+it('updates task status from the row dropdown and moves it between filtered lists', async () => {
+  const user = userEvent.setup();
+  await ready();
+  await user.click(screen.getByRole('button', { name: /^Pending/ }));
+  await user.click(screen.getByRole('combobox', { name: `Status for ${pending.name}` }));
+  await user.click(screen.getByRole('option', { name: 'Completed' }));
+  await waitFor(() => expect(screen.queryByText(pending.name)).not.toBeInTheDocument());
+  expect(fetchMock).toHaveBeenCalledWith('/api/tasks/one', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ status: 'Completed' }) }));
+  await user.click(screen.getByRole('button', { name: /^Completed/ }));
+  expect(screen.getByText(pending.name)).toBeInTheDocument();
+  await user.click(screen.getByRole('combobox', { name: `Status for ${pending.name}` }));
+  await user.click(screen.getByRole('option', { name: 'Pending' }));
+  await waitFor(() => expect(screen.queryByText(pending.name)).not.toBeInTheDocument());
+  await user.click(screen.getByRole('button', { name: /^Pending/ }));
+  expect(screen.getByText(pending.name)).toBeInTheDocument();
+});
+
+it('keeps the previous status when an inline dropdown update fails', async () => {
+  const user = userEvent.setup();
+  await ready();
+  fetchMock.mockResolvedValueOnce(response({ error: 'Status update failed' }, 500));
+  await user.click(screen.getByRole('combobox', { name: `Status for ${pending.name}` }));
+  await user.click(screen.getByRole('option', { name: 'Completed' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Status update failed');
+  expect(screen.getByRole('combobox', { name: `Status for ${pending.name}` })).toHaveTextContent('Pending');
+});

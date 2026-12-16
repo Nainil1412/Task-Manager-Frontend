@@ -24,7 +24,7 @@ async function request(path = "", options = {}) {
   return response.status === 204 ? null : response.json();
 }
 
-function TaskRow({ task, busy, onToggle, onDelete }) {
+function TaskRow({ task, busy, onToggle, onDelete, onStatusChange }) {
   const completed = task.status === "Completed";
   const [showDetails, setShowDetails] = useState(false);
   const detailsTrigger = useRef(null);
@@ -56,9 +56,7 @@ function TaskRow({ task, busy, onToggle, onDelete }) {
         )}
         {showDetails && <TaskDescriptionDialog task={task} returnFocusRef={detailsTrigger} onClose={() => setShowDetails(false)} />}
       </div>
-      <span className={`status-badge ${completed ? "completed" : "pending"}`}>
-        {task.status}
-      </span>
+      <StatusSelect value={task.status} onChange={(status) => onStatusChange(task, status)} disabled={busy} label={`Status for ${task.name}`} compact />
       <button
         className="delete-button"
         type="button"
@@ -157,7 +155,7 @@ export default function App() {
     }
   }
 
-  async function changeTask(task, action) {
+  async function changeTask(task, action, requestedStatus) {
     if (taskLocks.current.has(task.id)) return;
     taskLocks.current.add(task.id);
     setBusyIds(new Set(taskLocks.current));
@@ -168,7 +166,7 @@ export default function App() {
         setTasks((current) => current.filter((item) => item.id !== task.id));
         setAnnouncement(`Deleted ${task.name}.`);
       } else {
-        const nextStatus = task.status === "Pending" ? "Completed" : "Pending";
+        const nextStatus = requestedStatus ?? (task.status === "Pending" ? "Completed" : "Pending");
         const updated = await request(`/${encodeURIComponent(task.id)}`, {
           method: "PUT",
           body: JSON.stringify({ status: nextStatus }),
@@ -364,6 +362,7 @@ export default function App() {
                   task={task}
                   busy={busyIds.has(task.id)}
                   onToggle={(item) => changeTask(item, "toggle")}
+                  onStatusChange={(item, nextStatus) => changeTask(item, "status", nextStatus)}
                   onDelete={(item) => changeTask(item, "delete")}
                 />
               ))}
