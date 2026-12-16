@@ -1,6 +1,8 @@
 import { request } from '../../services/api.js';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
+import TaskMetadata from './TaskMetadata.jsx';
+import './task-enhancements.css';
 
 export default function TaskDescriptionDialog({ task, onClose, returnFocusRef }) {
   const dialog = useRef(null);
@@ -28,7 +30,7 @@ export default function TaskDescriptionDialog({ task, onClose, returnFocusRef })
   useEffect(() => {
     const element = dialog.current;
     const previousOverflow = document.body.style.overflow;
-    element.showModal();
+    if (!element.open) element.showModal();
     document.body.style.overflow = 'hidden';
     return () => {
       element.close();
@@ -54,7 +56,7 @@ export default function TaskDescriptionDialog({ task, onClose, returnFocusRef })
         <div><p className="task-dialog-eyebrow">Task details</p><h2 id={titleId}>{task.name}</h2></div>
         <button type="button" className="dialog-close" aria-label="Close task details" onClick={onClose} autoFocus>×</button>
       </header>
-      <div className="task-dialog-meta"><span className={`status-badge ${task.status.toLowerCase()}`}>{task.status}</span></div>
+      <div className="task-dialog-meta"><span className={`status-badge ${(fullTask?.status || task.status).toLowerCase()}`}>{fullTask?.status || task.status}</span><TaskMetadata task={fullTask || task} /></div>
       <section className="task-dialog-body" aria-label="Full task description" tabIndex={0}>
         {loading ? <p role="status">Loading task details…</p> : error ? <div role="alert" className="task-details-error"><p>{error}</p><button type="button" className="details-retry" onClick={() => setRevision((value) => value + 1)}>Retry task details</button></div> : html ? <div className="rich-description" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="plain-description">{fullTask?.description || 'No description provided.'}</p>}
       </section>

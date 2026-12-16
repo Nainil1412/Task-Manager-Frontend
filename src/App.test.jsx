@@ -47,7 +47,7 @@ beforeEach(() => {
         tasks: filtered.slice(offset, next).map(task => {
           const description = (task.description || '').replace(/\s+/g, ' ').trim();
           const preview = description.length > 220 ? description.slice(0, 220).trimEnd() + '…' : description;
-          return { id: task.id, name: task.name, status: task.status, hasDescription: Boolean(description || task.descriptionHtml), description: description.slice(0, 220) };
+          return { id: task.id, name: task.name, status: task.status, priority: task.priority || 'Medium', dueDate: task.dueDate || null, hasDescription: Boolean(description || task.descriptionHtml), description: description.slice(0, 220) };
         }),
         nextCursor: next < filtered.length ? String(next) : null,
         hasMore: next < filtered.length,
@@ -102,7 +102,7 @@ describe('task interactions', () => {
     expect(await screen.findByText('New task')).toBeInTheDocument();
     expect(screen.getByLabelText('Task title')).toHaveValue('');
     expect(fetchMock).toHaveBeenCalledWith('/api/tasks', expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ name: 'New task', description: '', descriptionHtml: '', status: 'Completed' }),
+      method: 'POST', body: JSON.stringify({ name: 'New task', description: '', descriptionHtml: '', status: 'Completed', priority: 'Medium', dueDate: null }),
     }));
     expect(screen.getByRole('combobox', { name: 'Status for New task' })).toHaveTextContent('Completed');
   });
@@ -122,6 +122,7 @@ describe('task interactions', () => {
     const user = userEvent.setup();
     await ready();
     await user.click(screen.getByRole('button', { name: `Delete ${pending.name}` }));
+    await user.click(screen.getByRole('button', { name: 'Delete task', exact: true }));
     await waitFor(() => expect(screen.queryByText(pending.name)).not.toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledWith('/api/tasks/one', expect.objectContaining({ method: 'DELETE' }));
     expect(screen.getByText(completed.name)).toBeInTheDocument();
@@ -166,11 +167,12 @@ describe('failure and concurrency handling', () => {
   it('keeps a task visible if deleting fails and permits retry', async () => {
     const user = userEvent.setup();
     await ready();
+    await user.click(screen.getByRole('button', { name: `Delete ${pending.name}` }));
     fetchMock.mockResolvedValueOnce(response({ error: 'Please try again.' }, 500));
-    await user.click(screen.getByRole('button', { name: `Delete ${pending.name}` }));
+    await user.click(screen.getByRole('button', { name: 'Delete task', exact: true }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Please try again.');
-    expect(await screen.findByText(pending.name)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: `Delete ${pending.name}` }));
+    expect(within(screen.getByRole('list')).getByText(pending.name)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete task', exact: true }));
     await waitFor(() => expect(screen.queryByText(pending.name)).not.toBeInTheDocument());
   });
 
@@ -222,7 +224,7 @@ describe('task descriptions', () => {
     expect(await screen.findByText('Plan review')).toBeInTheDocument();
     expect(screen.getByText(/Check APIs/)).toHaveTextContent('Check APIs Review UI');
     expect(fetchMock).toHaveBeenCalledWith('/api/tasks', expect.objectContaining({
-      body: JSON.stringify({ name: 'Plan review', description: 'Check APIs\nReview UI', descriptionHtml: '<p>  Check APIs\nReview UI  </p>', status: 'Pending' }),
+      body: JSON.stringify({ name: 'Plan review', description: 'Check APIs\nReview UI', descriptionHtml: '<p>  Check APIs\nReview UI  </p>', status: 'Pending', priority: 'Medium', dueDate: null }),
     }));
     expect(screen.getByLabelText(/Task description/)).toHaveValue('');
     expect(screen.getByLabelText('Task title')).toHaveValue('');
@@ -458,4 +460,28 @@ it('asks before creating a duplicate and preserves the draft when changing its t
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   const posts = fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST');
   expect(JSON.parse(posts.at(-1)[1].body)).toEqual(expect.objectContaining({ name: 'Existing task', description: 'Retain this draft', allowDuplicate: true }));
+});
+
+
+it('cancels deletion without making a delete request', async () => {
+  const user = userEvent.setup();
+  await ready();
+  await user.click(screen.getByRole('button', { name: `Delete ${pending.name}` }));
+  await user.click(screen.getByRole('button', { name: 'Cancel', exact: true }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByText(pending.name)).toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(([,options]) => options?.method === 'DELETE')).toBe(false);
+});
+
+it('creates a task with its selected priority and due date', async () => {
+  const user = userEvent.setup();
+  await ready();
+  await user.type(screen.getByLabelText('Task title'), 'Urgent review');
+  await user.click(screen.getByRole('combobox', { name: 'Priority', exact: true }));
+  await user.click(screen.getByRole('option', { name: 'High' }));
+  fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2099-12-31' } });
+  await user.click(screen.getByRole('button', { name: 'Add task', exact: true }));
+  await screen.findByText('Urgent review');
+  const call = fetchMock.mock.calls.find(([, options]) => options?.method === 'POST');
+  expect(JSON.parse(call[1].body)).toEqual(expect.objectContaining({ priority: 'High', dueDate: '2099-12-31' }));
 });

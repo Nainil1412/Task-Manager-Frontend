@@ -2,10 +2,15 @@ import DOMPurify from 'dompurify';
 import { useRef, useState } from 'react';
 import StatusSelect from '../forms/StatusSelect.jsx';
 import TaskDescriptionDialog from './TaskDescriptionDialog.jsx';
+import TaskEditDialog from './TaskEditDialog.jsx';
+import TaskMetadata from './TaskMetadata.jsx';
+import './task-enhancements.css';
 
-export default function TaskRow({ task, number, busy, onDelete, onStatusChange }) {
+export default function TaskRow({ task, number, busy, onDelete, onStatusChange, onEdit }) {
   const completed = task.status === "Completed";
   const [showDetails, setShowDetails] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
+  const editTrigger = useRef(null);
   const detailsTrigger = useRef(null);
   const plainDescription =
     task.description ||
@@ -27,6 +32,7 @@ export default function TaskRow({ task, number, busy, onDelete, onStatusChange }
       </span>
       <div className="task-details">
         <span className="task-name">{task.name}</span>
+        <TaskMetadata task={task} />
         {previewText && (
           <>
             <p className="task-description task-preview">{previewText}</p>
@@ -56,12 +62,14 @@ export default function TaskRow({ task, number, busy, onDelete, onStatusChange }
         label={`Status for ${task.name}`}
         compact
       />
+      <div className="task-row-actions">
+      <button type="button" ref={editTrigger} className="edit-task-button" aria-label={`Edit ${task.name}`} disabled={busy} onClick={() => setShowEdit(true)}>Edit</button>
       <button
         className="delete-button"
         type="button"
         aria-label={`Delete ${task.name}`}
         disabled={busy}
-        onClick={() => onDelete(task)}
+        onClick={(event) => onDelete(task, event.currentTarget)}
       >
         <svg
           viewBox="0 0 24 24"
@@ -73,6 +81,8 @@ export default function TaskRow({ task, number, busy, onDelete, onStatusChange }
           <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7" />
         </svg>
       </button>
+      </div>
+      {showEdit && <TaskEditDialog task={task} returnFocusRef={editTrigger} onClose={() => setShowEdit(false)} onSaved={(updated) => { setShowEdit(false); onEdit?.(updated); }} />}
     </li>
   );
 }

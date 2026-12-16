@@ -1,0 +1,37 @@
+.task-enhancement-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 8px 0; font-size: 12px; line-height: 1.5; }
+.priority-badge { padding: 3px 7px; border-radius: 5px; white-space: nowrap; }
+.priority-low { color: #426240; background: #edf4e7; }
+.priority-medium { color: #795d25; background: #faf2dd; }
+.priority-high { color: #994735; background: #fbece6; }
+.task-due { color: #65725d; }
+.task-due.is-overdue, .overdue-badge { color: #a34432; }
+.overdue-badge { font-weight: 650; }
+.task-row-actions { display: flex; align-items: center; gap: 4px; }
+.edit-task-button { min-width: 36px; min-height: 36px; border: 0; border-radius: 5px; background: transparent; color: #53664a; font-size: 12px; }
+.edit-task-button:hover:not(:disabled) { background: #edf3e6; }
+.task-edit-form { display: flex; flex-direction: column; min-height: 0; }
+.task-edit-form .task-dialog-body { flex: 1; }
+.task-edit-form label { display: block; margin: 14px 0 7px; color: #53664a; font-size: 13px; font-weight: 550; }
+.task-edit-form .task-dialog-body > label:first-child { margin-top: 0; }
+.task-edit-form .rich-text-field { margin-bottom: 8px; }
+.edit-metadata-grid { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 12px; }
+.edit-field-error { color: #a34432; font-size: 13px; line-height: 1.6; }
+.task-dialog-footer { gap: 10px; }
+.task-dialog-footer .dialog-secondary { background: #edf1e7; color: #425737; }
+.task-dialog-footer .dialog-danger { background: #a34534; }
+.task-dialog-footer .dialog-danger:hover:not(:disabled) { background: #843326; }
+.delete-task-dialog { max-width: 460px; }
+.delete-task-dialog .task-dialog-body { min-height: auto; padding-top: 6px; }
+.edit-duplicate { margin-top: 16px; padding: 12px; background: #faf3e4; border-radius: 7px; color: #715825; font-size: 13px; line-height: 1.6; }
+.edit-duplicate p { margin-top: 0; }
+.edit-duplicate > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.edit-duplicate button { border: 1px solid #b9aa87; border-radius: 5px; background: white; color: #715825; padding: 8px 12px; min-height: 36px; font-size: 12px; }
+@media (max-width: 700px) {
+  .edit-metadata-grid { grid-template-columns: 1fr 1fr; }
+  .edit-metadata-grid > div:last-child { grid-column: 1/-1; }
+  .task-edit-form input, .task-edit-form select { font-size: 16px; }
+  .task-row-actions { flex-direction: column; gap: 0; }
+  .edit-task-button { min-width: 36px; }
+}
+
+.edit-metadata-grid .status-field { width: 100%; min-width: 0; }

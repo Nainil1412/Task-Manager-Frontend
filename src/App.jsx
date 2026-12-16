@@ -1,3 +1,4 @@
+import DeleteTaskDialog from "./components/tasks/DeleteTaskDialog.jsx";
 import DuplicateTaskDialog from "./components/tasks/DuplicateTaskDialog.jsx";
 import { useDebouncedValue } from "./hooks/useDebouncedValue.js";
 import TaskRow from "./components/tasks/TaskRow.jsx";
@@ -20,6 +21,11 @@ export default function App() {
   const [titleError, setTitleError] = useState("");
   const [description, setDescription] = useState({ text: "", html: "" });
   const [status, setStatus] = useState("Pending");
+  const [priority, setPriority] = useState("Medium");
+  const [dueDate, setDueDate] = useState("");
+  const [deleteTask, setDeleteTask] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
+  const deleteReturnFocus = useRef(null);
   const [filter, setFilter] = useState("All");
   const [adding, setAdding] = useState(false);
   const [busyIds, setBusyIds] = useState(new Set());
@@ -104,12 +110,16 @@ export default function App() {
           description: description.text.trim(),
           descriptionHtml: description.text.trim() ? description.html : "",
           status,
+          priority,
+          dueDate: dueDate || null,
           ...(allowDuplicate ? { allowDuplicate: true } : {}),
         }),
       });
       reload();
       setName("");
       setDescription({ text: "", html: "" });
+      setPriority("Medium");
+      setDueDate("");
       setAnnouncement(`Added ${task.name}.`);
       setDuplicateTask(null);
     } catch (err) {
@@ -131,11 +141,13 @@ export default function App() {
     taskLocks.current.add(task.id);
     setBusyIds(new Set(taskLocks.current));
     setError("");
+    if (action === "delete") setDeleteError("");
     try {
       if (action === "delete") {
         await request(`/${encodeURIComponent(task.id)}`, { method: "DELETE" });
         reload();
         setAnnouncement(`Deleted ${task.name}.`);
+        setDeleteTask(null);
       } else {
         const nextStatus =
           requestedStatus ??
@@ -148,11 +160,9 @@ export default function App() {
         setAnnouncement(`${task.name} marked ${nextStatus.toLowerCase()}.`);
       }
     } catch (err) {
-      setError(
-        err.message === "Failed to fetch"
-          ? "Could not connect to the server. Please try again."
-          : err.message,
-      );
+      const message = err.message === "Failed to fetch" ? "Could not connect to the server. Please try again." : err.message;
+      if (action === "delete") setDeleteError(message);
+      else setError(message);
     } finally {
       taskLocks.current.delete(task.id);
       setBusyIds(new Set(taskLocks.current));
@@ -274,6 +284,10 @@ export default function App() {
               onChange={setStatus}
               disabled={adding || loading}
             />
+            <div className="task-planning-fields">
+              <StatusSelect label="Priority" options={["Low", "Medium", "High"]} value={priority} onChange={setPriority} disabled={adding || loading} />
+              <div><label htmlFor="task-due-date">Due date <span className="optional-label">(optional)</span></label><input id="task-due-date" type="date" aria-label="Due date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} disabled={adding || loading} /></div>
+            </div>
             <div className="description-field">
               <label id="task-description-label">Task description</label>
               <RichTextEditor
@@ -345,7 +359,8 @@ export default function App() {
                   onStatusChange={(item, nextStatus) =>
                     changeTask(item, "status", nextStatus)
                   }
-                  onDelete={(item) => changeTask(item, "delete")}
+                  onDelete={(item, trigger) => { deleteReturnFocus.current = trigger || document.activeElement; setDeleteError(""); setDeleteTask(item); }}
+                  onEdit={(updated) => { reload(); setAnnouncement(`Updated ${updated.name}.`); }}
                 />
               ))}
             </ul>
@@ -400,6 +415,7 @@ export default function App() {
       <footer className="page-footer">
         <span>Task Manager</span>
       </footer>
+      {deleteTask && <DeleteTaskDialog task={deleteTask} busy={busyIds.has(deleteTask.id)} error={deleteError} returnFocusRef={deleteReturnFocus} onConfirm={() => changeTask(deleteTask, "delete")} onCancel={() => { setDeleteTask(null); setDeleteError(""); requestAnimationFrame(() => deleteReturnFocus.current?.isConnected && deleteReturnFocus.current.focus()); }} />}
       {duplicateTask && <DuplicateTaskDialog title={duplicateTask.title} busy={adding} error={duplicateError} onConfirm={() => addTask(null, true)} onRename={() => { setDuplicateTask(null); setDuplicateError(""); requestAnimationFrame(() => { nameInput.current?.focus(); nameInput.current?.select(); }); }} />}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}

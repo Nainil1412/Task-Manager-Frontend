@@ -4,7 +4,10 @@ A React interface for creating and tracking tasks. It connects to the [Task Mana
 
 ## Features
 
-- Add a task with a title, an optional description, and Pending or Completed status.
+- Add a task with a title, rich description, status, priority, and optional due date.
+- Edit existing tasks without losing rich formatting, with duplicate-title confirmation when renaming.
+- Confirm or cancel deletion before a task is removed.
+- See Low/Medium/High priorities, due dates, and overdue indicators for pending tasks.
 - View compact task previews, open full descriptions in a scrollable details dialog, change status using the inline dropdown, and delete tasks.
 - Filter tasks by All, Pending, or Completed with accurate server totals.
 - Search titles and full descriptions with a 300 ms debounce.
@@ -90,6 +93,7 @@ playwright.config.js Browser test configuration
 | GET | `/api/tasks/:id` | Load the complete task for the details modal |
 | POST | `/api/tasks` | Create a task |
 | PUT | `/api/tasks/:id` | Change a task's status |
+| PATCH | `/api/tasks/:id` | Edit title, description, status, priority, or due date |
 | DELETE | `/api/tasks/:id` | Delete a task |
 
 Task titles are trimmed and limited to 200 characters. Optional rich text descriptions support bold, italic, underline, strikethrough, and lists. Descriptions are trimmed and limited to 32,767 characters. The API stores the task title in its `name` field. Requests use JSON, and the backend validates submitted values. React renders task names as text.

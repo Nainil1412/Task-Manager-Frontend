@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 const OPTIONS = ['Pending', 'Completed'];
 
-export default function StatusSelect({ value, onChange, disabled, label = 'Status', compact = false }) {
+export default function StatusSelect({ value, onChange, disabled, label = 'Status', compact = false, options = OPTIONS }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -36,7 +36,7 @@ export default function StatusSelect({ value, onChange, disabled, label = 'Statu
   function positionMenu() {
     const bounds = trigger.current.getBoundingClientRect();
     const width = Math.min(Math.max(bounds.width, 160), window.innerWidth - 24);
-    const menuHeight = 112;
+    const menuHeight = options.length * 44 + 12;
     const top = window.innerHeight - bounds.bottom >= menuHeight + 6
       ? bounds.bottom + 6 : Math.max(8, bounds.top - menuHeight - 6);
     setMenuStyle({ position: 'fixed', top, left: Math.max(12, Math.min(bounds.left, window.innerWidth - width - 12)), width, right: 'auto', zIndex: 100 });
@@ -44,7 +44,7 @@ export default function StatusSelect({ value, onChange, disabled, label = 'Statu
 
   function showOptions() {
     positionMenu();
-    setActiveIndex(OPTIONS.indexOf(value));
+    setActiveIndex(options.indexOf(value));
     setOpen(true);
   }
 
@@ -60,15 +60,15 @@ export default function StatusSelect({ value, onChange, disabled, label = 'Statu
       if (!expanded) {
         showOptions();
         if (event.key === 'Home') setActiveIndex(0);
-        if (event.key === 'End') setActiveIndex(OPTIONS.length - 1);
+        if (event.key === 'End') setActiveIndex(options.length - 1);
       } else {
         setActiveIndex((current) => event.key === 'Home' ? 0
-          : event.key === 'End' ? OPTIONS.length - 1
-          : (current + (event.key === 'ArrowDown' ? 1 : -1) + OPTIONS.length) % OPTIONS.length);
+          : event.key === 'End' ? options.length - 1
+          : (current + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
       }
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      if (expanded) selectOption(OPTIONS[activeIndex]);
+      if (expanded) selectOption(options[activeIndex]);
       else showOptions();
     } else if (event.key === 'Escape') {
       event.preventDefault();
@@ -78,7 +78,7 @@ export default function StatusSelect({ value, onChange, disabled, label = 'Statu
     } else if (/^[pc]$/i.test(event.key)) {
       event.preventDefault();
       showOptions();
-      setActiveIndex(event.key.toLowerCase() === 'p' ? 0 : 1);
+      setActiveIndex(Math.max(0, options.findIndex((option) => option.toLowerCase().startsWith(event.key.toLowerCase()))));
     }
   }
 
@@ -107,7 +107,7 @@ export default function StatusSelect({ value, onChange, disabled, label = 'Statu
       </button>
       {expanded && createPortal(
         <ul ref={menu} style={menuStyle} className="status-options" id={`${id}-options`} role="listbox" aria-labelledby={`${id}-label`}>
-          {OPTIONS.map((option, index) => (
+          {options.map((option, index) => (
             <li
               key={option}
               id={`${id}-option-${index}`}
@@ -122,7 +122,7 @@ export default function StatusSelect({ value, onChange, disabled, label = 'Statu
               {value === option && <span aria-hidden="true">✓</span>}
             </li>
           ))}
-        </ul>, document.body
+        </ul>, trigger.current?.closest('dialog') || document.body
       )}
     </div>
   );

@@ -42,7 +42,10 @@ test('add, filter, toggle, reload, and delete tasks through the real API', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('task-manager.png'), fullPage: true });
   await page.getByRole('button', { name: 'Delete Prepare submission' }).click();
+  await page.getByRole('dialog', { name: 'Delete task', exact: true }).getByRole('button', { name: 'Delete task', exact: true }).click();
+  await expect(page.getByText('Prepare submission', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Delete Review requirements' }).click();
+  await page.getByRole('dialog', { name: 'Delete task', exact: true }).getByRole('button', { name: 'Delete task', exact: true }).click();
   await expect(page.getByText('A fresh start.')).toBeVisible();
   expect(browserErrors).toEqual([]);
 });
@@ -97,7 +100,8 @@ test('maximum-length descriptions stay compact with a scrollable details dialog'
   await page.goto('/');
   const row = page.getByRole('list', { name: 'All tasks' }).locator('.task-row');
   await expect(row).toHaveCount(1);
-  expect((await row.boundingBox()).height).toBeLessThan(220);
+  // Mobile rows include priority metadata and edit controls in a second line.
+  expect((await row.boundingBox()).height).toBeLessThan(testInfo.project.name === 'mobile' ? 280 : 220);
   expect((await page.locator('.task-preview').textContent()).length).toBeLessThanOrEqual(221);
   const trigger = page.getByRole('button', { name: 'View details for Detailed task' });
   await trigger.click();

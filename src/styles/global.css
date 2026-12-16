@@ -971,3 +971,8 @@ input:focus,select:focus {
 .duplicate-actions { gap: 10px; flex-wrap: wrap; }
 .duplicate-actions .secondary-button { background: white; color: #47633b; border: 1px solid #d4ddcd; }
 @media (max-width: 700px) { .task-search { padding: 0 20px 20px; } }
+
+.task-planning-fields { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 480px) { .task-planning-fields { grid-template-columns: 1fr; } }
+
+.task-planning-fields .status-field { width: 100%; }
