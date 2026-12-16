@@ -536,19 +536,12 @@ input:focus,select:focus {
   height: 4px;
 }
 
-.bottom-note {
-  text-align: center;
-  font-size: 12px;
-  color: #6a765e;
-  margin: 26px 0 50px;
-}
-
 .page-footer {
   border-top: 1px solid #e3e7dd;
   display: flex;
   justify-content: space-between;
   max-width: calc(100% - 14%);
-  margin: auto;
+  margin: 40px auto 0;
   padding: 24px 0;
   color: #66735d;
   font-size: 12px;
