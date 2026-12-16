@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -274,4 +275,20 @@ it('keeps the previous status when an inline dropdown update fails', async () =>
   await user.click(screen.getByRole('option', { name: 'Completed' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Status update failed');
   expect(screen.getByRole('combobox', { name: `Status for ${pending.name}` })).toHaveTextContent('Pending');
+});
+
+
+it('keeps task details open when StrictMode repeats the modal effect lifecycle', async () => {
+  const user = userEvent.setup();
+  tasks = [{ ...pending, description: 'Complete description' }];
+  render(<StrictMode><App /></StrictMode>);
+  await screen.findByText(pending.name);
+  const trigger = screen.getByRole('button', { name: `View details for ${pending.name}` });
+  await user.click(trigger);
+  await waitFor(() => expect(screen.getByRole('dialog', { name: pending.name })).toHaveAttribute('open'));
+  expect(screen.getByRole('region', { name: 'Full task description' })).toHaveTextContent('Complete description');
+  await user.click(screen.getByRole('button', { name: 'Close task details' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await user.click(trigger);
+  expect(screen.getByRole('dialog', { name: pending.name })).toHaveAttribute('open');
 });

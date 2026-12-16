@@ -26,7 +26,11 @@ export default function TaskDescriptionDialog({ task, onClose, returnFocusRef })
       ref={dialog}
       className="task-dialog"
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={(event) => {
+        // React StrictMode reopens the dialog after effect cleanup. Ignore the
+        // cleanup's queued close event if this dialog has already reopened.
+        if (!event.currentTarget.open) onClose();
+      }}
       onCancel={onClose}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
